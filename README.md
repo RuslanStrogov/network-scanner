@@ -1,18 +1,54 @@
-```
-  _   _      _                      ____                                
- | \ | | ___| |___  ___  _ __     / ___|  ___ __ _ _ __  _ __   ___ _ __ 
- |  \| |/ _ \ / __|/ _ \| '_ \    \___ \ / __/ _` | '_ \| '_ \ / _ \ '__|
- | |\  |  __/ \__ \ (_) | | | |    ___) | (_| (_| | | | | | | |  __/ |   
- |_| \_|\___||___/\___/|_| |_|   |____/ \___\__,_|_| |_|_| |_|\___|_|   
-                                                                         
-  network-scanner — Network Monitoring & Change Detection
-```
+<div align="center">
 
-Monitor your network. Detect changes. Get alerted.
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=12,9,5,3,1&height=120&section=header&text=Network%20Scanner&fontSize=42&fontColor=fff&animation=twinkling&fontAlignY=25" />
+
+  <p>
+    <img src="https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python"/>
+    <img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI"/>
+    <img src="https://img.shields.io/badge/nmap-00A86B?style=for-the-badge&logo=data:image/svg+xml;base64,&logoColor=white" alt="nmap"/>
+    <img src="https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite"/>
+    <img src="https://img.shields.io/badge/Telegram-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram"/>
+    <img src="https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge" alt="MIT"/>
+  </p>
+
+  <h3>Мониторинг сети и обнаружение изменений</h3>
+  <p>Сканирование сети. Обнаружение изменений. Уведомления. Часть инфраструктуры network-scanner.</p>
+
+  <p><sub>🎨 Designed by <a href="https://example.com/">design</a></sub></p>
+
+</div>
 
 ---
 
-## What it does
+## 📋 Содержание
+
+- [Возможности](#-возможности)
+- [Как работает](#-как-работает)
+- [Технологии](#-технологии)
+- [Установка](#-установка)
+- [Настройка](#-настройка)
+- [Запуск](#-запуск)
+- [Формат вывода](#-формат-вывода)
+- [Архитектура](#-архитектура)
+- [Связанные проекты](#-связанные-проекты)
+- [Лицензия](#-лицензия)
+
+---
+
+## ✨ Возможности
+
+| Фича | Описание |
+|------|----------|
+| 🔍 Сканирование | `nmap -sn` ping sweep каждый час |
+| 📊 Сравнение | Diff с предыдущим сканом |
+| 📢 Уведомления | Telegram при обнаружении изменений |
+| 💾 Хранение | Все сканы в `network-map/network-scans/` |
+| 🌐 API | FastAPI endpoint для дашборда |
+| 🗄️ База | SQLite для истории сканов |
+
+---
+
+## 🎯 Как работает
 
 ```
 $ python -m scanner run
@@ -35,28 +71,37 @@ $ python -m scanner run
 [*] Saved to storage/scans/2026-06-28_180000.json
 ```
 
-## Features
+---
 
-| Feature | Description |
-|---------|-------------|
-| `nmap -sn` | Ping sweep every hour |
-| Diff | Compare with previous scan |
-| Alerts | Telegram on change |
-| Storage | All scans archived to `network-map/network-scans/` |
-| API | FastAPI endpoint for dashboard |
-| SQLite | Local database for history |
+## 🛠️ Технологии
 
-## Install
+| Компонент | Технология |
+|-----------|------------|
+| Сканирование | `python-nmap` |
+| REST API | `FastAPI` |
+| Хранение | `aiosqlite` |
+| Конфигурация | `PyYAML` |
+| Уведомления | Telegram Bot API |
+| Планировщик | `schedule` / cron |
+
+---
+
+## 📦 Установка
 
 ```bash
+# Клонирование
 git clone https://github.com/your-account/network-scanner.git
 cd network-scanner
+
+# Установка зависимостей
 pip install -r requirements.txt
+
+# Настройка
 cp config.yaml.example config.yaml
-# edit config.yaml with your Telegram bot token
+# Отредактируйте config.yaml с вашим Telegram токеном
 ```
 
-## Config
+## ⚙️ Настройка
 
 ```yaml
 # config.yaml
@@ -71,20 +116,22 @@ storage:
   push_to_github: true
 ```
 
-## Run
+## 🚀 Запуск
 
 ```bash
-# One-shot scan
+# Одно сканирование
 python -m scanner run
 
-# Daemon mode (hourly)
+# Режим демона (каждый час)
 python -m scanner daemon
 
-# API server
+# API сервер
 python -m api
 ```
 
-## Output Format
+---
+
+## 📊 Формат вывода
 
 ```json
 {
@@ -99,7 +146,9 @@ python -m api
 }
 ```
 
-## Architecture
+---
+
+## 🏗️ Архитектура
 
 ```
 ┌────────────┐    ┌────────────┐    ┌────────────┐
@@ -113,15 +162,31 @@ python -m api
                   └────────────┘
 ```
 
-## Tech
+---
 
-- `python-nmap` — network scanning
-- `FastAPI` — REST API for dashboard
-- `aiosqlite` — local storage
-- `PyYAML` — configuration
+## 🔗 Связанные проекты
+
+| Проект | Описание |
+|--------|----------|
+| [network-scanner Dashboard](https://github.com/your-account/brom-ai-dashboard) | Мониторинг AI-агентов |
+| [Network Map](https://github.com/your-account/network-map) | Документация инфраструктуры |
+| [Chrome New Page UI](https://github.com/your-account/chrome-new-page-ui) | AI Dashboard для Chrome |
 
 ---
 
-[🇷🇺 Русская версия](README.ru.md)
+## 📄 Лицензия
 
-<p align="center"><sub>part of <a href="https://github.com/your-account">network-scanner</a> infrastructure</sub></p>
+MIT License. См. [LICENSE](LICENSE).
+
+---
+
+<div align="center">
+
+  <sub>🇷🇺 Опенсорс — **Поддержи наш продукт** · <a href="https://example.com/">design</a></sub>
+
+</div>
+
+<div align="center">
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=12,9,5,3,1&height=80&section=footer" width="100%"/>
+  <sub>🎨 <a href="https://example.com/">design</a> · 🤖 <a href="https://github.com/your-account">network-scanner</a></sub>
+</div>
