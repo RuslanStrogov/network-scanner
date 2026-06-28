@@ -1,57 +1,54 @@
-# 🔍 Network Scanner — Сканер сети network-scanner
+<div align="center">
 
-## Архитектура проекта
+<img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=6,5,4,3,2&height=160&section=header&text=Network%20Scanner&fontSize=38&fontColor=fff&animation=twinkling&fontAlignY=30&desc=Network%20Scanner%20%E2%80%94%20Network%20Monitoring&descAlignY=55&descSize=14" />
 
+<p>
+  <a href="https://github.com/your-account"><img src="https://img.shields.io/github/followers/your-account?style=social" alt="Followers"/></a>
+  <a href="https://t.me/brombombom"><img src="https://img.shields.io/badge/Telegram-%40brombombom-26A5E4?style=flat-square&logo=telegram&logoColor=white" alt="Telegram"/></a>
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/%F0%9F%87%B7%F0%9F%87%BA%20%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-8B5CF6?style=flat-square" alt="Русский"/>
+  <a href="README.en.md"><img src="https://img.shields.io/badge/%F0%9F%87%AC%F0%9F%87%A7%20English-0d1117?style=flat-square" alt="English"/></a>
+</p>
+
+</div>
+
+---
+
+##  О проекте
+
+**Network Scanner** — система мониторинга сети **network-scanner**. Автоматическое сканирование `nmap`, обнаружение/исчезновение устройств, алерты в Telegram.
+
+Сканирует `203.0.113.0/24` каждый час. Обнаруживает устройства по MAC. При изменениях уведомляет группу network-scanner.
+
+##  Возможности
+
+- **Сканирование** каждые 60 минут через `nmap -sn`
+- **Дифф** сравнение с прошлым сканом
+- **Алерты** в Telegram при изменениях в сети
+- **Архив** все сканы хранятся в `network-map/network-scans/`
+
+##  Стек
+
+<p>
+  <img src="https://img.shields.io/badge/Nmap-00B894?style=for-the-badge" alt="Nmap"/>
+  <img src="https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux"/>
+  <img src="https://img.shields.io/badge/Bash-4EAA25?style=for-the-badge&logo=gnu-bash&logoColor=white" alt="Bash"/>
+  <img src="https://img.shields.io/badge/Telegram-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram"/>
+</p>
+
+##  Установка
+
+```bash
+git clone git@github.com:your-account/network-scanner.git
+cd network-scanner
+chmod +x scanner.sh
+# Добавить в cron: 0 * * * * /path/to/scanner.sh >> logs/cron.log 2>&1
 ```
-network-scanner/
-├── scanner/
-│   ├── __init__.py
-│   ├── core.py              # Основной модуль сканирования (nmap wrapper)
-│   ├── diff.py              # Сравнение сканов, обнаружение новых/пропавших устройств
-│   ├── models.py            # Модели данных (Device, ScanResult)
-│   └── config.py            # Конфигурация (подсети, интервалы)
-├── storage/
-│   ├── __init__.py
-│   ├── file_storage.py      # Сохранение результатов в файлы (JSON/text)
-│   └── sqlite_storage.py    # Хранение истории в SQLite (опционально)
-├── notifications/
-│   ├── __init__.py
-│   ├── telegram.py          # Отправка алертов в Telegram
-│   └── email.py             # Email-уведомления (опционально)
-├── api/
-│   ├── __init__.py
-│   └── rest.py              # REST API (FastAPI) для внешних запросов
-├── tests/
-│   ├── __init__.py
-│   ├── test_scanner.py
-│   └── test_diff.py
-├── network-scan.sh          # Bash-скрипт для cron (обёртка)
-├── requirements.txt
-├── README.md
-├── CHANGELOG.md
-└── config.yaml              # Конфигурация по умолчанию
-```
 
-## Принципы работы
+---
 
-1. **Сканирование** — `nmap -sn <subnet>` каждый час (через cron)
-2. **Сравнение** — diff с предыдущим сканом → новые / пропавшие устройства
-3. **Хранение** — JSON-файлы с таймстампом + SQLite для истории
-4. **Уведомления** → Telegram при изменениях (новые устройства, offline критичных)
-5. **API** — FastAPI endpoint для запроса текущего статуса сети
-
-## Оркестрация
-
-- **Cron**: `0 * * * *` — запуск сканера
-- **Бот-ответственный**: @bromAiSecondBot (S1, 24/7)
-- **Алерты**: топик [🔧 Технические](https://t.me/c/4326911611/3811) в network-scanner
-- **Реестр устройств**: `known_devices.yaml` — имя, MAC, IP, тип, критичность
-
-## Roadmap
-
-- [x] v0.1 — bash-скрипт + nmap + хранение в файлах
-- [ ] v0.2 — Python обёртка + diff-сравнение
-- [ ] v0.3 — Telegram алерты при изменениях
-- [ ] v0.4 — SQLite хранение истории
-- [ ] v0.5 — FastAPI endpoint для статуса
-- [ ] v1.0 — Dashboard UI (интеграция с network-scanner Dashboard)
+<div align="center">
+  <sub> Part of [network-scanner](https://github.com/your-account/network-map) infrastructure</sub>
+</div>
