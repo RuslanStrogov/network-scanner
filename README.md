@@ -1,54 +1,127 @@
-<div align="center">
-
-<img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=6,5,4,3,2&height=160&section=header&text=Network%20Scanner&fontSize=38&fontColor=fff&animation=twinkling&fontAlignY=30&desc=Network%20Scanner%20%E2%80%94%20Network%20Monitoring&descAlignY=55&descSize=14" />
-
-<p>
-  <a href="https://github.com/your-account"><img src="https://img.shields.io/github/followers/your-account?style=social" alt="Followers"/></a>
-  <a href="https://t.me/brombombom"><img src="https://img.shields.io/badge/Telegram-%40brombombom-26A5E4?style=flat-square&logo=telegram&logoColor=white" alt="Telegram"/></a>
-</p>
-
-<p>
-  <img src="https://img.shields.io/badge/%F0%9F%87%B7%F0%9F%87%BA%20%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-8B5CF6?style=flat-square" alt="Русский"/>
-  <a href="README.en.md"><img src="https://img.shields.io/badge/%F0%9F%87%AC%F0%9F%87%A7%20English-0d1117?style=flat-square" alt="English"/></a>
-</p>
-
-</div>
-
----
-
-##  О проекте
-
-**Network Scanner** — система мониторинга сети **network-scanner**. Автоматическое сканирование `nmap`, обнаружение/исчезновение устройств, алерты в Telegram.
-
-Сканирует `203.0.113.0/24` каждый час. Обнаруживает устройства по MAC. При изменениях уведомляет группу network-scanner.
-
-##  Возможности
-
-- **Сканирование** каждые 60 минут через `nmap -sn`
-- **Дифф** сравнение с прошлым сканом
-- **Алерты** в Telegram при изменениях в сети
-- **Архив** все сканы хранятся в `network-map/network-scans/`
-
-##  Стек
-
-<p>
-  <img src="https://img.shields.io/badge/Nmap-00B894?style=for-the-badge" alt="Nmap"/>
-  <img src="https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux"/>
-  <img src="https://img.shields.io/badge/Bash-4EAA25?style=for-the-badge&logo=gnu-bash&logoColor=white" alt="Bash"/>
-  <img src="https://img.shields.io/badge/Telegram-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram"/>
-</p>
-
-##  Установка
-
-```bash
-git clone git@github.com:your-account/network-scanner.git
-cd network-scanner
-chmod +x scanner.sh
-# Добавить в cron: 0 * * * * /path/to/scanner.sh >> logs/cron.log 2>&1
+```
+  _   _      _                      ____                                
+ | \ | | ___| |___  ___  _ __     / ___|  ___ __ _ _ __  _ __   ___ _ __ 
+ |  \| |/ _ \ / __|/ _ \| '_ \    \___ \ / __/ _` | '_ \| '_ \ / _ \ '__|
+ | |\  |  __/ \__ \ (_) | | | |    ___) | (_| (_| | | | | | | |  __/ |   
+ |_| \_|\___||___/\___/|_| |_|   |____/ \___\__,_|_| |_|_| |_|\___|_|   
+                                                                         
+  network-scanner — Network Monitoring & Change Detection
 ```
 
+Monitor your network. Detect changes. Get alerted.
+
 ---
 
-<div align="center">
-  <sub> Part of [network-scanner](https://github.com/your-account/network-map) infrastructure</sub>
-</div>
+## What it does
+
+```
+$ python -m scanner run
+
+[*] Scanning 203.0.113.0/24 ...
+[+] Found 12 hosts in 4.2s
+
+  IP              MAC                  Status    Since
+  203.0.113.1    aa:bb:cc:dd:ee:01    UP        47d
+  203.0.113.10   aa:bb:cc:dd:ee:02    UP        12d
+  203.0.113.66   aa:bb:cc:dd:ee:03    UP        47d
+  203.0.113.44   aa:bb:cc:dd:ee:04    UP        3d
+  ...
+
+[!] CHANGES DETECTED:
+    + 203.0.113.77  (NEW)
+    - 203.0.113.22  (GONE)
+
+[*] Sending Telegram alert...
+[*] Saved to storage/scans/2026-06-28_180000.json
+```
+
+## Features
+
+| Feature | Description |
+|---------|-------------|
+| `nmap -sn` | Ping sweep every hour |
+| Diff | Compare with previous scan |
+| Alerts | Telegram on change |
+| Storage | All scans archived to `network-map/network-scans/` |
+| API | FastAPI endpoint for dashboard |
+| SQLite | Local database for history |
+
+## Install
+
+```bash
+git clone https://github.com/your-account/network-scanner.git
+cd network-scanner
+pip install -r requirements.txt
+cp config.yaml.example config.yaml
+# edit config.yaml with your Telegram bot token
+```
+
+## Config
+
+```yaml
+# config.yaml
+network: 203.0.113.0/24
+interval_minutes: 60
+telegram:
+  bot_token: "YOUR_TOKEN"
+  chat_id: -1001234567890
+  thread_id: 289
+storage:
+  path: ~/network-scans/
+  push_to_github: true
+```
+
+## Run
+
+```bash
+# One-shot scan
+python -m scanner run
+
+# Daemon mode (hourly)
+python -m scanner daemon
+
+# API server
+python -m api
+```
+
+## Output Format
+
+```json
+{
+  "timestamp": "2026-06-28T18:00:00",
+  "network": "203.0.113.0/24",
+  "hosts_total": 12,
+  "hosts_up": 10,
+  "changes": {
+    "added": ["203.0.113.77"],
+    "removed": ["203.0.113.22"]
+  }
+}
+```
+
+## Architecture
+
+```
+┌────────────┐    ┌────────────┐    ┌────────────┐
+│   nmap     │───▶│  Diff      │───▶│  Telegram  │
+│  scanner   │    │  engine    │    │  notifier  │
+└────────────┘    └─────┬──────┘    └────────────┘
+                        │
+                  ┌─────▼──────┐
+                  │  SQLite +  │
+                  │  JSON logs │
+                  └────────────┘
+```
+
+## Tech
+
+- `python-nmap` — network scanning
+- `FastAPI` — REST API for dashboard
+- `aiosqlite` — local storage
+- `PyYAML` — configuration
+
+---
+
+[🇷🇺 Русская версия](README.ru.md)
+
+<p align="center"><sub>part of <a href="https://github.com/your-account">network-scanner</a> infrastructure</sub></p>
