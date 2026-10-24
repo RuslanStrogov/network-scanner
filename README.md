@@ -12,7 +12,7 @@
   </p>
 
   <h3>Мониторинг сети и обнаружение изменений</h3>
-  <p>Сканирование сети. Обнаружение изменений. Уведомления. Часть инфраструктуры network-scanner.</p>
+  <p>Мультиподсеть · OUI · реестр устройств · уведомления · API/дашборд. Часть инфраструктуры network-scanner.</p>
 
   <p><sub>🎨 Designed by <a href="https://example.com/">design</a></sub></p>
 
@@ -25,11 +25,14 @@
 - [Возможности](#-возможности)
 - [Как работает](#-как-работает)
 - [Технологии](#-технологии)
+- [Структура](#-структура)
 - [Установка](#-установка)
 - [Настройка](#-настройка)
 - [Запуск](#-запуск)
-- [Формат вывода](#-формат-вывода)
+- [API](#-api)
+- [Связь с network-map](#-связь-с-network-map)
 - [Архитектура](#-архитектура)
+- [Roadmap](#-roadmap)
 - [Связанные проекты](#-связанные-проекты)
 - [Лицензия](#-лицензия)
 
@@ -37,39 +40,33 @@
 
 ## ✨ Возможности
 
-| Фича | Описание |
-|------|----------|
-| 🔍 Сканирование | `nmap -sn` ping sweep каждый час |
-| 📊 Сравнение | Diff с предыдущим сканом |
-| 📢 Уведомления | Telegram при обнаружении изменений |
-| 💾 Хранение | Все сканы в `network-map/network-scans/` |
-| 🌐 API | FastAPI endpoint для дашборда |
-| 🗄️ База | SQLite для истории сканов |
+| Фича | Описание | Статус |
+|------|----------|:------:|
+| 🔍 Мультиподсеть | Обход всех подсетей (`10.x`, `10.x`, `10.x`), `nmap -sn` | ✅ |
+| 🏷️ Производитель по MAC | Резолв вендора по IEEE OUI (офлайн-CSV), отметка рандом-MAC | ✅ |
+| 📇 Реестр устройств | Слияние с каноническим `network-map/registry/devices.yaml` | ✅ |
+| 📊 Сравнение | Diff с предыдущим сканом: новые / пропавшие | ✅ |
+| 💾 Хранение | `data/state.json` (текущее) + SQLite (история, события) | ✅ |
+| 📢 Уведомления | Telegram при новых устройствах / offline критичных | ✅ |
+| 🌐 API + дашборд | FastAPI + интерактивный веб-дашборд на `:8090` | ✅ |
+| 🧩 WebSocket live-push | push изменений в реальном времени | ⬜ план |
+| 🕸️ Граф топологии | визуализация «живого» состояния сети | ⬜ план |
 
 ---
 
 ## 🎯 Как работает
 
 ```
-$ python -m scanner run
+$ ./scanner.sh
 
-[*] Scanning 203.0.113.0/24 ...
-[+] Found 12 hosts in 4.2s
-
-  IP              MAC                  Status    Since
-  203.0.113.1    aa:bb:cc:dd:ee:01    UP        47d
-  203.0.113.10   aa:bb:cc:dd:ee:02    UP        12d
-  203.0.113.66   aa:bb:cc:dd:ee:03    UP        47d
-  203.0.113.44   aa:bb:cc:dd:ee:04    UP        3d
-  ...
-
-[!] CHANGES DETECTED:
-    + 203.0.113.77  (NEW)
-    - 203.0.113.22  (GONE)
-
-[*] Sending Telegram alert...
-[*] Saved to storage/scans/2026-06-28_180000.json
+[01:38:51] Реестр: ~/network-map/registry/devices.yaml (12 устройств)
+[01:38:14] Найдено up: 34 | в реестре: 34 | вне реестра: 0
+[01:38:14] state → data/state.json
+[01:38:14] Изменения: +2 новых, -1 пропавших; алертов: 1
 ```
+
+Каждые 15 минут: `nmap -sn` по всем подсетям → MAC/hostname → резолв вендора по MAC →
+слияние с реестром → запись состояния и истории → diff → Telegram-алерты.
 
 ---
 
@@ -77,90 +74,147 @@ $ python -m scanner run
 
 | Компонент | Технология |
 |-----------|------------|
-| Сканирование | `python-nmap` |
-| REST API | `FastAPI` |
-| Хранение | `aiosqlite` |
+| Сканирование | `nmap` (CLI: `-sn`, `-sT -sV`) |
+| OUI/вендоры | IEEE `oui.csv` / `mam.csv` / `oui36.csv` (офлайн) |
+| REST API | `FastAPI` + `uvicorn` |
+| Хранение | `SQLite` (история) + JSON (состояние) |
 | Конфигурация | `PyYAML` |
 | Уведомления | Telegram Bot API |
-| Планировщик | `schedule` / cron |
+| Планировщик | cron (`*/15 * * * *`) |
+
+---
+
+## 🗂 Структура
+
+```
+network-scanner/
+├── scanner/
+│   ├── core.py         # мультиподсеть-скан, разбор nmap, слияние с реестром
+│   ├── models.py       # Device / ScanResult
+│   ├── oui.py          # производитель по MAC (IEEE oui/mam/oui36)
+│   └── registry.py     # загрузка registry/devices.yaml
+├── storage/
+│   ├── file_storage.py   # state.json + snapshots сканов
+│   └── sqlite_storage.py # observations / devices / events
+├── notifications/telegram.py
+├── api/rest.py         # FastAPI + встроенный дашборд (HTML/JS)
+├── tools/
+│   ├── oui_lookup.py   # CLI-резолвер вендоров
+│   └── fetch_oui.sh    # обновление базы IEEE
+├── data/ieee/          # offline-база OUI (oui.csv, mam.csv, oui36.csv)
+├── data/state.json     # текущее состояние сети
+├── data/scanner.db     # история
+├── sync.py             # ⭐ главная точка запуска (cron/ручной)
+├── scanner.sh          # cron-обёртка (env токена + интерпретатор)
+├── api.rest            # REST API + дашборд (FastAPI)
+└── config.yaml
+```
 
 ---
 
 ## 📦 Установка
 
 ```bash
-# Клонирование
 git clone https://github.com/your-account/network-scanner.git
 cd network-scanner
-
-# Установка зависимостей
 pip install -r requirements.txt
-
-# Настройка
-cp config.yaml.example config.yaml
-# Отредактируйте config.yaml с вашим Telegram токеном
+# требуется системный nmap
 ```
+
+---
 
 ## ⚙️ Настройка
 
 ```yaml
 # config.yaml
-network: 203.0.113.0/24
-interval_minutes: 60
-telegram:
-  bot_token: "YOUR_TOKEN"
-  chat_id: -1001234567890
-  thread_id: 289
-storage:
-  path: ~/network-scans/
-  push_to_github: true
+network:
+  subnets:
+    - "198.51.100.0/24"   # APT32 (провайдер, аплинк)
+    - "198.51.100.0/24"    # TRANSIT
+    - "203.0.113.0/24"   # HOME
+  scan_interval_minutes: 15
+
+registry:
+  path: "~/network-map/registry/devices.yaml"
+
+notifications:
+  telegram:
+    enabled: true
+    token_env: "TELEGRAM_BOT_TOKEN"   # токен — из env, не в репозитории
+    chat_id: "-1001234567890"
+    topic_id: ""
+  critical_devices: ["198.51.100.1", "203.0.113.66", "203.0.113.10"]
 ```
+
+**Токен Telegram** — из `~/.hermes/.env` (`TELEGRAM_BOT_TOKEN`), подхватывается `scanner.sh`.
+
+---
 
 ## 🚀 Запуск
 
 ```bash
-# Одно сканирование
-python -m scanner run
+# один проход (все подсети)
+./scanner.sh            # или: python3 sync.py
+./scanner.sh --quiet    # для cron
 
-# Режим демона (каждый час)
-python -m scanner daemon
+# API + дашборд
+systemctl --user start network-scanner-api      # http://<host>:8090
+```
 
-# API сервер
-python -m api
+**Cron** (`crontab -e`):
+```cron
+*/15 * * * * ~/network-scanner/scanner.sh >> ~/network-scanner/logs/cron.log 2>&1
 ```
 
 ---
 
-## 📊 Формат вывода
+## 🔌 API
 
-```json
-{
-  "timestamp": "2026-06-28T18:00:00",
-  "network": "203.0.113.0/24",
-  "hosts_total": 12,
-  "hosts_up": 10,
-  "changes": {
-    "added": ["203.0.113.77"],
-    "removed": ["203.0.113.22"]
-  }
-}
-```
+| Метод | Endpoint | Назначение |
+|-------|----------|------------|
+| GET  | `/` | дашборд |
+| GET  | `/api/health` | живость + сводка |
+| GET  | `/api/subnets` | список подсетей |
+| GET  | `/api/state` | всё состояние (для дашборда) |
+| GET  | `/api/devices?subnet=&status=&known=&criticality=&q=` | фильтры |
+| GET  | `/api/devices/{ip}` | карточка устройства |
+| GET  | `/api/devices/{ip}/history` | история up/down |
+| GET  | `/api/events` | лента событий |
+| POST | `/api/scan` | ручной скан |
+
+---
+
+## 🔗 Связь с network-map
+
+Канонический реестр устройств живёт в **`network-map/registry/devices.yaml`** — там учёт IP, MAC,
+производителя, типа, роли, портов и правил. Сканер его читает (`config.yaml → registry.path`) и
+дополняет динамикой (up/down, first/last seen). Мэтчинг: по IP, при смене — по MAC.
 
 ---
 
 ## 🏗️ Архитектура
 
 ```
-┌────────────┐    ┌────────────┐    ┌────────────┐
-│   nmap     │───▶│  Diff      │───▶│  Telegram  │
-│  scanner   │    │  engine    │    │  notifier  │
-└────────────┘    └─────┬──────┘    └────────────┘
-                        │
-                  ┌─────▼──────┐
-                  │  SQLite +  │
-                  │  JSON logs │
-                  └────────────┘
+┌──────────────┐   ┌──────────────┐   ┌──────────────┐   ┌──────────────┐
+│  nmap scan   │──▶│ OUI resolver │──▶│   registry   │──▶│  state.json  │
+│ (15/5/10.x)  │   │  (IEEE OUI)  │   │  merge       │   │  + SQLite    │
+└──────────────┘   └──────────────┘   └──────┬───────┘   └──────┬───────┘
+                                             │                  │
+                                     ┌───────▼───────┐   ┌──────▼───────┐
+                                     │ diff → Telegram│   │  FastAPI +   │
+                                     │   alerts       │   │  dashboard   │
+                                     └────────────────┘   └──────────────┘
 ```
+
+---
+
+## 🗺️ Roadmap
+
+- [x] v0.2 — мультиподсеть, OUI, реестр, SQLite, Telegram, REST, дашборд
+- [ ] v0.3 — WebSocket `/ws/live`
+- [ ] v0.4 — граф топологии
+- [ ] v0.5 — агенты (node_exporter) + съём с прошивок (OpenWrt ubus/nlbwmon)
+- [ ] v1.0 — Prometheus/Grafana, пассивный анализ (ntopng)
 
 ---
 
@@ -168,8 +222,8 @@ python -m api
 
 | Проект | Описание |
 |--------|----------|
+| [Network Map](https://github.com/your-account/network-map) | Документация инфраструктуры + реестр устройств |
 | [network-scanner Dashboard](https://github.com/your-account/brom-ai-dashboard) | Мониторинг AI-агентов |
-| [Network Map](https://github.com/your-account/network-map) | Документация инфраструктуры |
 | [Chrome New Page UI](https://github.com/your-account/chrome-new-page-ui) | AI Dashboard для Chrome |
 
 ---

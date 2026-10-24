@@ -1,13 +1,21 @@
 """Telegram notification module for network alerts."""
+import os
 import requests
 from typing import Optional
 
 class TelegramNotifier:
-    def __init__(self, bot_token: str, chat_id: str, topic_id: Optional[str] = None):
+    def __init__(self, bot_token: str = "", chat_id: str = "", topic_id: Optional[str] = None):
+        # токен можно не передавать — возьмём из окружения
+        if not bot_token:
+            bot_token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
         self.bot_token = bot_token
         self.chat_id = chat_id
-        self.topic_id = topic_id
+        self.topic_id = topic_id or None
         self.base_url = f"https://api.telegram.org/bot{bot_token}"
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.bot_token and self.chat_id)
 
     def send_message(self, text: str, parse_mode: str = "Markdown") -> dict:
         payload = {
