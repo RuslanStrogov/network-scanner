@@ -188,11 +188,13 @@ def main():
                 db.buffer_digest(ev.kind, ev.fp, ev.ip, ev.detail, ts=ts)
             digest_cnt += 1
             continue
+        ok = True
         if notifier:
-            notifier.alert_event({"kind": ev.kind, "title": ev.title, "ip": ev.ip,
-                                  "detail": ev.detail, "device": ev.device})
-        if db:
-            db.set_alert(ev.fp, ev.kind, ts=ts)
+            res = notifier.alert_event({"kind": ev.kind, "title": ev.title, "ip": ev.ip,
+                                        "detail": ev.detail, "device": ev.device})
+            ok = bool(res.get("ok"))
+        if db and ok:
+            db.set_alert(ev.fp, ev.kind, ts=ts)   # cooldown только при успешной доставке
         instant_cnt += 1
 
     # --- флаш дайджеста по интервалу
