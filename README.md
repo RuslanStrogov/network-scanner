@@ -130,8 +130,7 @@ pip install -r requirements.txt
 network:
   subnets:
     - "198.51.100.0/24"   # APT32 (провайдер, аплинк)
-    - "198.51.100.0/24"    # TRANSIT
-    - "203.0.113.0/24"   # HOME
+    - "203.0.113.0/24"   # HOME (бывший транзит сведён сюда)
   scan_interval_minutes: 15
 
 registry:
@@ -143,7 +142,7 @@ notifications:
     token_env: "TELEGRAM_BOT_TOKEN"   # токен — из env, не в репозитории
     chat_id: "-1001234567890"
     topic_id: ""
-  critical_devices: ["198.51.100.1", "203.0.113.66", "203.0.113.10"]
+  critical_devices: ["203.0.113.1", "203.0.113.66", "203.0.113.10"]
 ```
 
 **Токен Telegram** — из `~/.hermes/.env` (`TELEGRAM_BOT_TOKEN`), подхватывается `scanner.sh`.
@@ -211,9 +210,11 @@ systemctl --user start network-scanner-api      # http://<host>:8090
 ## 🗺️ Roadmap
 
 - [x] v0.2 — мультиподсеть, OUI, реестр, SQLite, Telegram, REST, дашборд
-- [ ] v0.3 — WebSocket `/ws/live`
-- [ ] v0.4 — граф топологии
-- [ ] v0.5 — агенты (node_exporter) + съём с прошивок (OpenWrt ubus/nlbwmon)
+- [ ] v0.3 — **умный алертинг**: fingerprint-идентичность, silent/digest/instant, антишум → см. [`docs/ALERTING-PLAN.md`](docs/ALERTING-PLAN.md)
+- [ ] v0.3.1 — baseline присутствия: «житель пришёл/ушёл», household-модель
+- [ ] v0.4 — WebSocket `/ws/live`
+- [ ] v0.5 — граф топологии
+- [ ] v0.6 — агенты (node_exporter) + съём с прошивок (OpenWrt ubus/nlbwmon), DHCP-лизы/ARP роутера
 - [ ] v1.0 — Prometheus/Grafana, пассивный анализ (ntopng)
 
 ---

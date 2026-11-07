@@ -33,6 +33,42 @@ def load_cfg():
         return yaml.safe_load(f)
 
 
+TYPE_HINTS = (
+    ("camera", ("cam", "ipcam", "hikvision", "dahua", "reolink", "axis", "c200")),
+    ("смартфон", ("iphone", "android", "pixel", "galaxy", "redmi", "xiaomi-phone")),
+    ("ПК/ноутбук", ("desktop-", "laptop", "notebook", "hewlett", "dell", "lenovo", "acer", "asus", "msi")),
+    ("ТВ/медиа", ("bravia", "webos", "chromecast", "androidtv", "mi-box", "shield", "smart-tv")),
+    ("принтер", ("print", "hp-", "brother", "canon", "epson", "xerox")),
+    ("роутер/сеть", ("router", "gateway", "ap-", "ubiquiti", "mikrotik", "keenetic", "tp-link", "openwrt")),
+    ("NAS/сервер", ("nas", "synology", "qnap", "server", "proxmox", "esxi")),
+    ("IoT", ("esp", "tuya", "sonoff", "shelly", "aqara", "zigbee")),
+)
+
+
+def guess_type(hostname: str = "", vendor: str = "") -> str:
+    """Грубая, но полезная догадка о типе устройства по hostname/вендору."""
+    hay = f"{hostname or ''} {vendor or ''}".lower()
+    for label, keys in TYPE_HINTS:
+        if any(k in hay for k in keys):
+            return label
+    return ""
+
+
+def subnet_label_of(subnet: str, labels: dict) -> str:
+    """Человекочитаемое название подсети из config.network.subnet_labels."""
+    if not subnet:
+        return ""
+    labels = labels or {}
+    if subnet in labels:
+        return labels[subnet]
+    # fallback: устройство могло прийти с IP вместо CIDR — сопоставляем по /24
+    prefix = ".".join(subnet.split("/")[0].split(".")[:3])
+    for cidr, label in labels.items():
+        if ".".join(cidr.split("/")[0].split(".")[:3]) == prefix:
+            return label
+    return ""
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--quiet", action="store_true")
@@ -97,15 +133,35 @@ def main():
         notifier = TelegramNotifier(token, str(tg_cfg["chat_id"]), str(tg_cfg.get("topic_id") or ""))
 
     critical = set(cfg["notifications"].get("critical_devices", []))
+    subnet_labels = cfg.get("network", {}).get("subnet_labels", {}) or {}
     events = []
     if prev:  # не алертить на первом прогоне
         if cfg["notifications"].get("on_new_device"):
             for ip in new_ips:
                 d = next((x for x in up if x.ip == ip), None)
-                detail = f"{getattr(d, 'vendor', '') or ''} {getattr(d, 'role', '') or ''}".strip() if d else ""
+                if not d:
+                    continue
+                mac = getattr(d, "mac", None)
+                # история по MAC строго ДО текущего скана (запись уже в observations)
+                hist = db.last_seen_by_mac(mac, before_ts=ts) if (db and mac) else None
+                seen_count = db.count_by_mac(mac, before_ts=ts) if (db and mac) else 0
+                detail = f"{getattr(d, 'vendor', '') or ''} {getattr(d, 'role', '') or ''}".strip()
                 events.append(("new", ip, detail))
                 if notifier:
-                    notifier.alert_new_device(ip, d.hostname if d else None)
+                    notifier.alert_new_device(
+                        ip,
+                        hostname=d.hostname,
+                        mac=mac,
+                        vendor=d.vendor,
+                        device_type=d.type or guess_type(d.hostname or "", d.vendor or ""),
+                        model=d.model,
+                        subnet=d.subnet,
+                        subnet_label=subnet_label_of(d.subnet, subnet_labels),
+                        last_seen=hist,
+                        seen_count=seen_count,
+                        known=d.known,
+                        role=d.role,
+                    )
         if cfg["notifications"].get("on_device_offline"):
             for ip in gone_ips:
                 if ip in critical:

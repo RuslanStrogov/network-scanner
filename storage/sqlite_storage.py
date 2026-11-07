@@ -86,6 +86,32 @@ class SqliteStorage:
             "SELECT ts,kind,ip,detail FROM events ORDER BY id DESC LIMIT ?", (limit,))
         return [{"ts": r[0], "kind": r[1], "ip": r[2], "detail": r[3]} for r in cur.fetchall()]
 
+    def last_seen_by_mac(self, mac: str, before_ts: Optional[str] = None) -> Optional[dict]:
+        """Последнее наблюдение устройства с этим MAC (проверка «оно реально новое?»)."""
+        if not mac:
+            return None
+        q = "SELECT ts,ip,vendor,hostname,status FROM observations WHERE mac=?"
+        args: list = [mac]
+        if before_ts:
+            q += " AND ts < ?"
+            args.append(before_ts)
+        q += " ORDER BY id DESC LIMIT 1"
+        r = self.conn.execute(q, args).fetchone()
+        if not r:
+            return None
+        return {"ts": r[0], "ip": r[1], "vendor": r[2], "hostname": r[3], "status": r[4]}
+
+    def count_by_mac(self, mac: str, before_ts: Optional[str] = None) -> int:
+        """Сколько раз этот MAC встречался в логах (до указанного момента)."""
+        if not mac:
+            return 0
+        q = "SELECT COUNT(*) FROM observations WHERE mac=?"
+        args: list = [mac]
+        if before_ts:
+            q += " AND ts < ?"
+            args.append(before_ts)
+        return int(self.conn.execute(q, args).fetchone()[0] or 0)
+
     def device_history(self, ip: str, limit: int = 200):
         cur = self.conn.execute(
             "SELECT ts,status,mac,vendor FROM observations WHERE ip=? ORDER BY id DESC LIMIT ?", (ip, limit))
