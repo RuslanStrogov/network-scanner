@@ -27,6 +27,12 @@ class Device:
     first_seen: Optional[str] = None
     last_seen: Optional[str] = None
     known: bool = False             # есть ли в реестре
+    # идентичность (v0.3)
+    fingerprint: Optional[str] = None   # стабильный id (mac/composite/weak)
+    identity_level: Optional[str] = None  # mac | composite | weak
+    mac_random: bool = False        # локально-администрируемый MAC (рандомизация ОС)
+    household: Optional[str] = None  # flat32 | home | shared (владелец/дом)
+    first_seen_ip: Optional[str] = None  # первый IP (история миграций)
 
     def to_dict(self) -> dict:
         return asdict(self)

@@ -48,6 +48,9 @@
 | 📊 Сравнение | Diff с предыдущим сканом: новые / пропавшие | ✅ |
 | 💾 Хранение | `data/state.json` (текущее) + SQLite (история, события) | ✅ |
 | 📢 Уведомления | Telegram при новых устройствах / offline критичных | ✅ |
+| 🧬 Fingerprint-идентичность | стабильный `device_id` (MAC → composite), устойчив к смене IP | ✅ |
+| 🔕 Умный алертинг | классы silent / digest / instant, антишум, cooldown, тихие часы | ✅ |
+| 🚨 Детект чужого | всплеск новичков, foreign-persistent, рандом-MAC | ✅ |
 | 🌐 API + дашборд | FastAPI + интерактивный веб-дашборд на `:8090` | ✅ |
 | 🧩 WebSocket live-push | push изменений в реальном времени | ⬜ план |
 | 🕸️ Граф топологии | визуализация «живого» состояния сети | ⬜ план |
@@ -210,8 +213,8 @@ systemctl --user start network-scanner-api      # http://<host>:8090
 ## 🗺️ Roadmap
 
 - [x] v0.2 — мультиподсеть, OUI, реестр, SQLite, Telegram, REST, дашборд
-- [ ] v0.3 — **умный алертинг**: fingerprint-идентичность, silent/digest/instant, антишум → см. [`docs/ALERTING-PLAN.md`](docs/ALERTING-PLAN.md)
-- [ ] v0.3.1 — baseline присутствия: «житель пришёл/ушёл», household-модель
+- [x] v0.3 — **умный алертинг**: fingerprint-идентичность, silent/digest/instant, антишум → см. [`docs/ALERTING-PLAN.md`](docs/ALERTING-PLAN.md)
+- [ ] v0.3.1 — baseline присутствия: «житель пришёл/ушёл», household-модель (события come/go уже есть, нужен baseline)
 - [ ] v0.4 — WebSocket `/ws/live`
 - [ ] v0.5 — граф топологии
 - [ ] v0.6 — агенты (node_exporter) + съём с прошивок (OpenWrt ubus/nlbwmon), DHCP-лизы/ARP роутера

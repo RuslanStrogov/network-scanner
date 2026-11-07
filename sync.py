@@ -2,14 +2,14 @@
 """network-scanner — единая точка запуска (cron/ручной/API).
 
 Сканирует все подсети, сливает с каноническим реестром network-map,
-пишет state.json + историю в SQLite, шлёт алерты в Telegram при изменениях.
+пишет state.json + историю в SQLite, шлёт УМНЫЕ алерты (instant / digest / silent).
 
 Использование:
     python3 sync.py            # один проход по всем подсетям
     python3 sync.py --quiet    # без вывода (для cron)
 """
-import argparse, json, os, sys
-from datetime import datetime
+import argparse, os, sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import yaml
@@ -19,6 +19,8 @@ sys.path.insert(0, str(PROJECT))
 
 from scanner.core import NetworkScanner
 from scanner.registry import Registry
+from scanner.alerting import (classify, INSTANT, DIGEST, SILENT, CRITICAL_OFFLINE,
+                              Event)
 from storage.file_storage import FileStorage
 from storage.sqlite_storage import SqliteStorage
 from notifications.telegram import TelegramNotifier
@@ -33,27 +35,6 @@ def load_cfg():
         return yaml.safe_load(f)
 
 
-TYPE_HINTS = (
-    ("camera", ("cam", "ipcam", "hikvision", "dahua", "reolink", "axis", "c200")),
-    ("смартфон", ("iphone", "android", "pixel", "galaxy", "redmi", "xiaomi-phone")),
-    ("ПК/ноутбук", ("desktop-", "laptop", "notebook", "hewlett", "dell", "lenovo", "acer", "asus", "msi")),
-    ("ТВ/медиа", ("bravia", "webos", "chromecast", "androidtv", "mi-box", "shield", "smart-tv")),
-    ("принтер", ("print", "hp-", "brother", "canon", "epson", "xerox")),
-    ("роутер/сеть", ("router", "gateway", "ap-", "ubiquiti", "mikrotik", "keenetic", "tp-link", "openwrt")),
-    ("NAS/сервер", ("nas", "synology", "qnap", "server", "proxmox", "esxi")),
-    ("IoT", ("esp", "tuya", "sonoff", "shelly", "aqara", "zigbee")),
-)
-
-
-def guess_type(hostname: str = "", vendor: str = "") -> str:
-    """Грубая, но полезная догадка о типе устройства по hostname/вендору."""
-    hay = f"{hostname or ''} {vendor or ''}".lower()
-    for label, keys in TYPE_HINTS:
-        if any(k in hay for k in keys):
-            return label
-    return ""
-
-
 def subnet_label_of(subnet: str, labels: dict) -> str:
     """Человекочитаемое название подсети из config.network.subnet_labels."""
     if not subnet:
@@ -61,7 +42,6 @@ def subnet_label_of(subnet: str, labels: dict) -> str:
     labels = labels or {}
     if subnet in labels:
         return labels[subnet]
-    # fallback: устройство могло прийти с IP вместо CIDR — сопоставляем по /24
     prefix = ".".join(subnet.split("/")[0].split(".")[:3])
     for cidr, label in labels.items():
         if ".".join(cidr.split("/")[0].split(".")[:3]) == prefix:
@@ -69,28 +49,62 @@ def subnet_label_of(subnet: str, labels: dict) -> str:
     return ""
 
 
+def _in_quiet_hours(spec: str, now: datetime) -> bool:
+    """spec вида '23:00-08:00'. Поддерживает переход через полночь."""
+    try:
+        a, b = spec.split("-")
+        ah, am = (int(x) for x in a.split(":"))
+        bh, bm = (int(x) for x in b.split(":"))
+        start = now.replace(hour=ah, minute=am, second=0, microsecond=0)
+        end = now.replace(hour=bh, minute=bm, second=0, microsecond=0)
+        if start <= end:
+            return start <= now <= end
+        return now >= start or now <= end
+    except Exception:
+        return False
+
+
+def _in_cooldown(db, fp: str, minutes: int, now: datetime) -> bool:
+    if not db or not fp or minutes <= 0:
+        return False
+    la = db.last_alert(fp)
+    if not la or not la.get("ts"):
+        return False
+    try:
+        prev = datetime.fromisoformat(la["ts"])
+        return (now - prev) < timedelta(minutes=minutes)
+    except Exception:
+        return False
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--dry-run", action="store_true", help="не отправлять в Telegram")
     args = ap.parse_args()
     emit = (lambda *a: None) if args.quiet else log
 
     cfg = load_cfg()
+    ncfg = cfg.get("notifications", {}) or {}
+    scfg = cfg.get("scanner", {}) or {}
     subnets = cfg["network"]["subnets"]
     reg_path = os.path.expanduser(cfg["registry"]["path"])
     registry = Registry(reg_path)
     emit(f"Реестр: {reg_path} ({len(registry.devices)} устройств)")
 
-    scan = NetworkScanner(subnets, registry=registry, timeout=cfg["scanner"].get("timeout", 180))
+    scan = NetworkScanner(
+        subnets, registry=registry,
+        timeout=scfg.get("timeout", 180),
+        reverse_dns=scfg.get("reverse_dns", True),
+        arp_fill=scfg.get("arp_fill", True))
     results = scan.scan_all()
     devices = [d for r in results for d in r.devices]
     devices += scan.known_but_down(results)
     for d in devices:
-        if not d.first_seen:
-            d.first_seen = None
         d.last_seen = d.last_seen if d.status == "up" else None
 
     up = [d for d in devices if d.status == "up"]
+    down = [d for d in devices if d.status != "up"]
     unknown = [d for d in up if not d.known]
     emit(f"Найдено up: {len(up)} | в реестре: {len([d for d in up if d.known])} | вне реестра: {len(unknown)}")
 
@@ -119,62 +133,98 @@ def main():
         db = SqliteStorage(str(PROJECT / cfg["storage"].get("sqlite_path", "./data/scanner.db")))
         db.record([d.to_dict() for d in devices], ts)
 
-    # diff с прошлым состоянием
-    prev_ips = {d["ip"] for d in prev.get("devices", []) if d.get("status") == "up"}
-    now_ips = {d.ip for d in up}
-    new_ips = sorted(now_ips - prev_ips)
-    gone_ips = sorted(prev_ips - now_ips)
-
-    # алерты
-    tg_cfg = cfg["notifications"].get("telegram", {})
+    # --- Telegram
+    tg_cfg = ncfg.get("telegram", {}) or {}
     token = os.environ.get(tg_cfg.get("token_env", "TELEGRAM_BOT_TOKEN"))
     notifier = None
-    if tg_cfg.get("enabled") and token:
-        notifier = TelegramNotifier(token, str(tg_cfg["chat_id"]), str(tg_cfg.get("topic_id") or ""))
+    if tg_cfg.get("enabled") and token and not args.dry_run:
+        notifier = TelegramNotifier(token, str(tg_cfg["chat_id"]),
+                                    str(tg_cfg.get("topic_id") or ""))
 
-    critical = set(cfg["notifications"].get("critical_devices", []))
+    critical = set(ncfg.get("critical_devices", []) or [])
     subnet_labels = cfg.get("network", {}).get("subnet_labels", {}) or {}
+    mode = ncfg.get("mode", "hybrid")
+    cooldown = int(ncfg.get("alert_cooldown_minutes", 180))
+    digest_interval = int(ncfg.get("digest_interval_minutes", 60))
+    quiet_hours = ncfg.get("quiet_hours", "")
+    now = datetime.now()
+
     events = []
-    if prev:  # не алертить на первом прогоне
-        if cfg["notifications"].get("on_new_device"):
-            for ip in new_ips:
-                d = next((x for x in up if x.ip == ip), None)
-                if not d:
-                    continue
-                mac = getattr(d, "mac", None)
-                # история по MAC строго ДО текущего скана (запись уже в observations)
-                hist = db.last_seen_by_mac(mac, before_ts=ts) if (db and mac) else None
-                seen_count = db.count_by_mac(mac, before_ts=ts) if (db and mac) else 0
-                detail = f"{getattr(d, 'vendor', '') or ''} {getattr(d, 'role', '') or ''}".strip()
-                events.append(("new", ip, detail))
-                if notifier:
-                    notifier.alert_new_device(
-                        ip,
-                        hostname=d.hostname,
-                        mac=mac,
-                        vendor=d.vendor,
-                        device_type=d.type or guess_type(d.hostname or "", d.vendor or ""),
-                        model=d.model,
-                        subnet=d.subnet,
-                        subnet_label=subnet_label_of(d.subnet, subnet_labels),
-                        last_seen=hist,
-                        seen_count=seen_count,
-                        known=d.known,
-                        role=d.role,
-                    )
-        if cfg["notifications"].get("on_device_offline"):
-            for ip in gone_ips:
-                if ip in critical:
-                    events.append(("offline", ip, "критичное"))
-                    if notifier:
-                        notifier.alert_device_offline(ip)
-    if prev and db:
-        for kind, ip, det in events:
-            db.event(kind, ip, det)
+    if prev:  # не алертить на самом первом прогоне
+        events = classify(up, down, prev.get("devices", []), db, cfg, ts, critical)
+        # обогащаем события для рендера
+        by_fp = {getattr(d, "fingerprint", None): d for d in up + down}
+        for ev in events:
+            d = by_fp.get(ev.fp)
+            if d:
+                ev.device = d.to_dict()
+                ev.device["subnet_label"] = subnet_label_of(d.subnet, subnet_labels)
+                ev.device["seen_count"] = db.count_by_fingerprint(ev.fp, before_ts=ts) if db else 0
+            else:
+                ev.device.setdefault("subnet_label",
+                                     subnet_label_of(ev.device.get("subnet", ""), subnet_labels))
+
+    # --- маршрутизация
+    instant_cnt = digest_cnt = silent_cnt = 0
+    for ev in events:
+        if db:
+            db.event(ev.kind, ev.ip, ev.detail, ts=ts, fingerprint=ev.fp, urgency=ev.urgency)
+        if ev.urgency == SILENT:
+            silent_cnt += 1            # только запись, без сообщения
+            continue
+        if mode == "digest":
+            hold = True
+        elif mode == "instant":
+            hold = (ev.urgency != INSTANT)
+        else:  # hybrid
+            hold = (ev.urgency != INSTANT)
+            if ev.urgency == INSTANT and quiet_hours and _in_quiet_hours(quiet_hours, now) \
+                    and ev.kind != CRITICAL_OFFLINE:
+                hold = True            # в тихие часы придерживаем до утра
+            if ev.urgency == INSTANT and _in_cooldown(db, ev.fp, cooldown, now):
+                hold = True            # дедуп/cooldown
+        if hold:
+            if db:
+                db.buffer_digest(ev.kind, ev.fp, ev.ip, ev.detail, ts=ts)
+            digest_cnt += 1
+            continue
+        if notifier:
+            notifier.alert_event({"kind": ev.kind, "title": ev.title, "ip": ev.ip,
+                                  "detail": ev.detail, "device": ev.device})
+        if db:
+            db.set_alert(ev.fp, ev.kind, ts=ts)
+        instant_cnt += 1
+
+    # --- флаш дайджеста по интервалу
+    digest_sent = 0
+    if db:
+        items = db.pending_digest()
+        due = False
+        if items:
+            last = db.last_digest_sent_ts()
+            if not last:
+                due = True
+            else:
+                try:
+                    due = (now - datetime.fromisoformat(last)) >= timedelta(minutes=digest_interval)
+                except Exception:
+                    due = True
+        if items and due and notifier:
+            payload = [{"kind": i["kind"], "ip": i["ip"], "detail": i["detail"]}
+                       for i in items]
+            # заголовки человекочитаемо
+            from scanner.alerting import HUMAN
+            for p in payload:
+                p["title"] = HUMAN.get(p["kind"], p["kind"])
+            notifier.alert_digest(payload, since_ts=items[0]["ts"])
+            db.mark_digest_sent([i["id"] for i in items], ts=ts)
+            digest_sent = len(items)
+
     if db:
         db.close()
 
-    emit(f"Изменения: +{len(new_ips)} новых, -{len(gone_ips)} пропавших; алертов: {len(events)}")
+    emit(f"События: {len(events)} (instant={instant_cnt}, digest={digest_cnt}, "
+         f"silent={silent_cnt}); дайджест отправлен: {digest_sent}")
     if unknown:
         emit("⚠️  Вне реестра: " + ", ".join(d.ip for d in unknown))
     return state

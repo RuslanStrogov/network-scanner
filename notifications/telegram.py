@@ -1,16 +1,24 @@
 """Telegram notification module for network alerts."""
 import os
+import time
+import logging
 import requests
-from typing import Optional
+from typing import Optional, List
+
+log = logging.getLogger("network-scanner.telegram")
+
 
 class TelegramNotifier:
-    def __init__(self, bot_token: str = "", chat_id: str = "", topic_id: Optional[str] = None):
+    def __init__(self, bot_token: str = "", chat_id: str = "", topic_id: Optional[str] = None,
+                 retries: int = 3, backoff: float = 2.0):
         # токен можно не передавать — возьмём из окружения
         if not bot_token:
             bot_token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
         self.bot_token = bot_token
         self.chat_id = chat_id
         self.topic_id = topic_id or None
+        self.retries = retries
+        self.backoff = backoff
         self.base_url = f"https://api.telegram.org/bot{bot_token}"
 
     @property
@@ -18,16 +26,32 @@ class TelegramNotifier:
         return bool(self.bot_token and self.chat_id)
 
     def send_message(self, text: str, parse_mode: str = "Markdown") -> dict:
-        payload = {
-            "chat_id": self.chat_id,
-            "text": text,
-            "parse_mode": parse_mode
-        }
+        payload = {"chat_id": self.chat_id, "text": text, "parse_mode": parse_mode}
         if self.topic_id:
             payload["message_thread_id"] = self.topic_id
-        resp = requests.post(f"{self.base_url}/sendMessage", json=payload)
-        return resp.json()
+        last_err = None
+        for attempt in range(1, self.retries + 1):
+            try:
+                resp = requests.post(f"{self.base_url}/sendMessage", json=payload, timeout=15)
+                data = resp.json()
+                if not data.get("ok"):
+                    # 429 — подождать retry_after
+                    if data.get("error_code") == 429:
+                        wait = int(data.get("parameters", {}).get("retry_after", self.backoff))
+                        time.sleep(wait)
+                        last_err = data
+                        continue
+                    last_err = data
+                    break
+                return data
+            except requests.RequestException as e:
+                last_err = str(e)
+                if attempt < self.retries:
+                    time.sleep(self.backoff * attempt)
+        log.error("Не доставлено в Telegram после %d попыток: %s", self.retries, last_err)
+        return {"ok": False, "error": last_err}
 
+    # ------------------------------------------------------------------ helpers
     @staticmethod
     def _v(value) -> str:
         """Значение в code-обёртке, безопасное для Markdown."""
@@ -52,6 +76,7 @@ class TelegramNotifier:
             return "раза"
         return "раз"
 
+    # ------------------------------------------------------------------ events
     def alert_new_device(self, ip: str, hostname: Optional[str] = None,
                          mac: Optional[str] = None, vendor: Optional[str] = None,
                          device_type: Optional[str] = None, model: Optional[str] = None,
@@ -61,7 +86,6 @@ class TelegramNotifier:
         """Алерт о новом устройстве: подсеть в заголовке, MAC, вендор, тип/модель, история по MAC."""
         title = f"🆕 *Новое устройство в сети {subnet_label}!*" if subnet_label \
             else "🆕 *Новое устройство в сети!*"
-        # тип и вендор — только в одной строке-подзаголовке (без дублей ниже)
         subtitle_bits = [self._v(device_type or "тип неизвестен")]
         if vendor:
             subtitle_bits.append(self._v(vendor))
@@ -82,6 +106,50 @@ class TelegramNotifier:
                     lines.append("⚠️ MAC сменил IP (DHCP/переподключение)")
             else:
                 lines.append("📜 По MAC в логах: не встречалось")
+        return self.send_message("\n".join(lines))
+
+    def alert_event(self, ev: dict) -> dict:
+        """Мгновенный алерт по событию (first_ever / foreign_persistent / critical_offline / burst)."""
+        dev = ev.get("device") or {}
+        kind = ev.get("kind", "")
+        icon = {"first_ever": "🆕", "foreign_persistent": "🚨",
+                "critical_offline": "⚠️", "burst": "🚨"}.get(kind, "ℹ️")
+        lines = [f"{icon} *{ev.get('title', kind)}*"]
+
+        if kind == "burst":
+            lines.append(self._v(ev.get("detail", "")))
+            return self.send_message("\n".join(lines))
+
+        subnet_label = dev.get("subnet_label") or ""
+        if subnet_label:
+            lines.append(f"Сеть: {self._v(subnet_label)}")
+        lines.append(f"IP: {self._v(ev.get('ip'))}")
+        mac = dev.get("mac")
+        lines.append(f"MAC: {self._v(mac)}" if mac else "MAC: `не определён (routed/L3)`")
+        vendor = dev.get("vendor")
+        if vendor:
+            lines.append(f"Вендор: {self._v(vendor)}")
+        dtype = dev.get("type")
+        if dtype:
+            lines.append(f"Тип: {self._v(dtype)}")
+        hostname = dev.get("hostname")
+        if hostname:
+            lines.append(f"Hostname: {self._v(hostname)}")
+        if ev.get("detail"):
+            lines.append(f"ℹ️ {ev['detail']}")
+        seen = dev.get("seen_count")
+        if seen is not None:
+            lines.append(f"📜 Появлений в логах: {self._v(seen)}")
+        return self.send_message("\n".join(lines))
+
+    def alert_digest(self, items: List[dict], since_ts: Optional[str] = None) -> dict:
+        """Сводка событий за период (обычные устройства, приход/уход, смена IP)."""
+        if not items:
+            return {"ok": True, "skipped": True}
+        lines = ["🗞 *Сводка по сети*" + (f" (с {self._fmt_ts(since_ts)})" if since_ts else "")]
+        for it in items:
+            lines.append(f"• {it.get('title', it.get('kind', ''))} — {self._v(it.get('ip'))}"
+                         f"{(' · ' + it['detail']) if it.get('detail') else ''}")
         return self.send_message("\n".join(lines))
 
     def alert_device_offline(self, ip: str, name: str = ""):

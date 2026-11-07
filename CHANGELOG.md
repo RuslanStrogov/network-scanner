@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.3.0] - 2026-11-07 — умный алертинг
+### Added
+- `scanner/identity.py` — стабильный fingerprint устройства (MAC → composite → weak),
+  детект локально-администрируемого (рандом) MAC. IP больше не идентификатор.
+- `scanner/alerting.py` — классификация событий: `first_ever`, `foreign_persistent`,
+  `critical_offline`, `resident_come/go`, `identity_change`, `new_random`, `no_identity`,
+  `burst`; решение о канале instant / digest / silent.
+- `notifications/telegram.py` — ретраи с backoff и корректная обработка 429; `alert_event()`,
+  `alert_digest()`.
+- SQLite: колонки `fingerprint`, `mac_random`, `household`, `first_seen_ip`, `urgency`;
+  таблицы `alerts` (cooldown), `digest_buffer` (сводка), авто-миграция старой БД.
+- `tests/test_alerting.py` — 9 юнит-тестов (идентичность + классификация).
+- `sync.py --dry-run` — прогон без отправки в Telegram.
+### Changed
+- `sync.py` — маршрутизация алертов: мгновенно только реально новое / чужое / critical;
+  обычное — дайджестом раз в час; устройства без признаков идентичности — молча (только запись).
+  Пустая сводка не отправляется. Cooldown на fingerprint, тихие часы.
+- `scanner/core.py` — reverse DNS (убран `-n`) → hostname в алертах; добор MAC из
+  ARP-кэша ядра (`/proc/net/arp`); расчёт fingerprint при обогащении.
+- `config.yaml` — блок `notifications.mode/digest_interval_minutes/min_seen_for_foreign_alert/`
+  `alert_cooldown_minutes/quiet_hours/burst_threshold`, `scanner.reverse_dns/arp_fill`.
+### Fixed
+- Причины «тип неизвестен / MAC не определён» из `docs/ALERTING-PLAN.md` §1.
+
 ## [Unreleased] — план умного алертинга
 ### Added
 - `docs/ALERTING-PLAN.md` — план v0.3: fingerprint-идентичность, классы событий
