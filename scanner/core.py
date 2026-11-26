@@ -125,11 +125,18 @@ class NetworkScanner:
     def known_but_down(self, results: List[ScanResult]) -> List[Device]:
         """Устройства из реестра, не ответившие ни в одной подсети."""
         seen = {d.ip for r in results for d in r.devices}
+        # MAC, уже найденные в сети на других IP: старые записи реестра под их
+        # прежними адресами НЕ добавляем — иначе плодятся дубликаты fingerprint
+        # и алерты вечно рапортуют «IP сменился».
+        live_macs = {(d.mac or "").lower() for r in results for d in r.devices if d.mac}
         out = []
         if not self.registry:
             return out
         for rd in self.registry.devices:
             ip = rd.get("ip")
+            rmac = (rd.get("mac") or "").lower()
+            if rmac and rmac in live_macs:
+                continue
             if ip and ip not in seen:
                 d = Device(ip=ip, subnet=self.registry.subnet_of(ip),
                            mac=rd.get("mac"), vendor=rd.get("vendor"),

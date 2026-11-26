@@ -76,11 +76,19 @@ def classify(curr_up: List, curr_down: List, prev_devices: List[dict],
     for d in prev_devices or []:
         fp = d.get("fingerprint")
         if fp:
-            prev_by_fp[fp] = d
+            # предпочитаем запись со статусом up — у застарелых down-дубликатов
+            # (старый IP того же устройства в реестре) не должно быть приоритета,
+            # иначе каждый скан ложно рапортует «IP сменился».
+            cur = prev_by_fp.get(fp)
+            if cur is None or (cur.get("status") != "up" and d.get("status") == "up"):
+                prev_by_fp[fp] = d
         # совместимость со старыми состояниями без fingerprint — по MAC
         mac = (d.get("mac") or "").lower()
-        if mac and f"mac:{mac.replace(':', '').upper()}" not in prev_by_fp:
-            prev_by_fp.setdefault(f"mac:{mac.replace(':', '').upper()}", d)
+        if mac:
+            mkey = f"mac:{mac.replace(':', '').upper()}"
+            cur = prev_by_fp.get(mkey)
+            if cur is None or (cur.get("status") != "up" and d.get("status") == "up"):
+                prev_by_fp[mkey] = d
 
     # --- текущие online
     new_permanent: List[Event] = []

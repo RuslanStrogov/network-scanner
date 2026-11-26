@@ -25,10 +25,41 @@ class TelegramNotifier:
     def enabled(self) -> bool:
         return bool(self.bot_token and self.chat_id)
 
-    def send_message(self, text: str, parse_mode: str = "Markdown") -> dict:
-        payload = {"chat_id": self.chat_id, "text": text, "parse_mode": parse_mode}
-        if self.topic_id:
-            payload["message_thread_id"] = self.topic_id
+    # Telegram жёстко ограничивает одно сообщение 4096 символами.
+    MAX_LEN = 4000
+
+    @classmethod
+    def _split_text(cls, text: str, limit: int = MAX_LEN) -> List[str]:
+        """Режет длинный текст на части <= limit по строкам, не ломая `code`-обёртки."""
+        if len(text) <= limit:
+            return [text]
+        chunks: List[str] = []
+        cur: List[str] = []
+
+        def flush():
+            nonlocal cur
+            if cur:
+                chunk = "\n".join(cur)
+                # балансируем непарные бэктики, чтобы Markdown не упал с 400
+                if chunk.count("`") % 2:
+                    chunk += "`"
+                chunks.append(chunk)
+                cur = []
+                if chunk.count("`") % 2:  # открыли — продолжим в следующей части
+                    cur.append("`")
+
+        for line in text.split("\n"):
+            while len(line) > limit:  # единичная строка длиннее лимита
+                flush()
+                chunks.append(line[:limit])
+                line = line[limit:]
+            if sum(len(x) + 1 for x in cur) + len(line) > limit:
+                flush()
+            cur.append(line)
+        flush()
+        return chunks
+
+    def _send_raw(self, payload: dict) -> dict:
         last_err = None
         for attempt in range(1, self.retries + 1):
             try:
@@ -50,6 +81,23 @@ class TelegramNotifier:
                     time.sleep(self.backoff * attempt)
         log.error("Не доставлено в Telegram после %d попыток: %s", self.retries, last_err)
         return {"ok": False, "error": last_err}
+
+    def send_message(self, text: str, parse_mode: str = "Markdown") -> dict:
+        parts = self._split_text(text or "")
+        result = {"ok": True, "parts": len(parts)}
+        for idx, part in enumerate(parts, 1):
+            payload: dict = {"chat_id": self.chat_id, "text": part, "parse_mode": parse_mode}
+            if self.topic_id:
+                payload["message_thread_id"] = self.topic_id
+            if len(parts) > 1:
+                payload["disable_web_page_preview"] = True
+            r = self._send_raw(payload)
+            if not r.get("ok"):
+                return r
+            result.update(r)
+            if idx < len(parts):
+                time.sleep(0.4)
+        return result
 
     # ------------------------------------------------------------------ helpers
     @staticmethod
@@ -143,12 +191,27 @@ class TelegramNotifier:
         return self.send_message("\n".join(lines))
 
     def alert_digest(self, items: List[dict], since_ts: Optional[str] = None) -> dict:
-        """Сводка событий за период (обычные устройства, приход/уход, смена IP)."""
+        """Сводка событий за период (обычные устройства, приход/уход, смена IP).
+
+        Каждое событие выводится со своей отметкой времени; дубликаты
+        (одинаковые kind+ip+detail, повторяющиеся из скана в скан) схлопываются,
+        остаётся самое свежее — чтобы сводка не разрасталась и не вводила в
+        заблуждение «устройство всё время меняет адрес».
+        """
         if not items:
             return {"ok": True, "skipped": True}
-        lines = ["🗞 *Сводка по сети*" + (f" (с {self._fmt_ts(since_ts)})" if since_ts else "")]
+        uniq: dict = {}
         for it in items:
-            lines.append(f"• {it.get('title', it.get('kind', ''))} — {self._v(it.get('ip'))}"
+            key = (it.get("kind"), it.get("ip"), it.get("detail") or "")
+            prev = uniq.get(key)
+            if prev is None or str(it.get("ts") or "") >= str(prev.get("ts") or ""):
+                uniq[key] = it
+        ordered = sorted(uniq.values(), key=lambda x: str(x.get("ts") or ""))
+        lines = ["🗞 *Сводка по сети*" + (f" (с {self._fmt_ts(since_ts)})" if since_ts else "")]
+        for it in ordered:
+            when = self._fmt_ts(it.get("ts")) if it.get("ts") else ""
+            prefix = f"{when} — " if when else ""
+            lines.append(f"• {prefix}{it.get('title', it.get('kind', ''))} — {self._v(it.get('ip'))}"
                          f"{(' · ' + it['detail']) if it.get('detail') else ''}")
         return self.send_message("\n".join(lines))
 

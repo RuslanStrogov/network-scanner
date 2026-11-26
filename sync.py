@@ -212,7 +212,7 @@ def main():
                 except Exception:
                     due = True
         if items and due and notifier:
-            payload = [{"kind": i["kind"], "ip": i["ip"], "detail": i["detail"]}
+            payload = [{"kind": i["kind"], "ip": i["ip"], "detail": i["detail"], "ts": i["ts"]}
                        for i in items]
             # заголовки человекочитаемо
             from scanner.alerting import HUMAN
