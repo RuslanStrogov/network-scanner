@@ -64,6 +64,24 @@ def _in_quiet_hours(spec: str, now: datetime) -> bool:
         return False
 
 
+def _digest_due(last_ts, at_spec: str, now: datetime) -> bool:
+    """Суточная сводка: due, если уже наступило digest_at и сегодня ещё не слали."""
+    try:
+        hh, mm = (int(x) for x in str(at_spec).split(":"))
+    except Exception:
+        hh, mm = 21, 0
+    target = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
+    if now < target:
+        return False
+    if last_ts:
+        try:
+            if datetime.fromisoformat(last_ts).date() == now.date():
+                return False
+        except Exception:
+            pass
+    return True
+
+
 def _in_cooldown(db, fp: str, minutes: int, now: datetime) -> bool:
     if not db or not fp or minutes <= 0:
         return False
@@ -144,8 +162,10 @@ def main():
     critical = set(ncfg.get("critical_devices", []) or [])
     subnet_labels = cfg.get("network", {}).get("subnet_labels", {}) or {}
     mode = ncfg.get("mode", "hybrid")
+    digest_enabled = bool(ncfg.get("digest_enabled", True))  # false → сводку не шлём вовсе
     cooldown = int(ncfg.get("alert_cooldown_minutes", 180))
     digest_interval = int(ncfg.get("digest_interval_minutes", 60))
+    digest_at = str(ncfg.get("digest_at", "21:00"))
     quiet_hours = ncfg.get("quiet_hours", "")
     now = datetime.now()
 
@@ -184,9 +204,10 @@ def main():
             if ev.urgency == INSTANT and _in_cooldown(db, ev.fp, cooldown, now):
                 hold = True            # дедуп/cooldown
         if hold:
-            if db:
-                db.buffer_digest(ev.kind, ev.fp, ev.ip, ev.detail, ts=ts)
-            digest_cnt += 1
+            if digest_enabled:
+                if db:
+                    db.buffer_digest(ev.kind, ev.fp, ev.ip, ev.detail, ts=ts)
+                digest_cnt += 1
             continue
         ok = True
         if notifier:
@@ -197,28 +218,27 @@ def main():
             db.set_alert(ev.fp, ev.kind, ts=ts)   # cooldown только при успешной доставке
         instant_cnt += 1
 
-    # --- флаш дайджеста по интервалу
+    # --- флаш дайджеста: раз в сутки в digest_at (выключается digest_enabled: false)
     digest_sent = 0
-    if db:
+    if db and digest_enabled:
         items = db.pending_digest()
-        due = False
-        if items:
-            last = db.last_digest_sent_ts()
-            if not last:
-                due = True
-            else:
-                try:
-                    due = (now - datetime.fromisoformat(last)) >= timedelta(minutes=digest_interval)
-                except Exception:
-                    due = True
+        due = _digest_due(db.last_digest_sent_ts(), digest_at, now) if items else False
         if items and due and notifier:
             payload = [{"kind": i["kind"], "ip": i["ip"], "detail": i["detail"], "ts": i["ts"]}
                        for i in items]
-            # заголовки человекочитаемо
+            # человекочитаемые заголовки
             from scanner.alerting import HUMAN
             for p in payload:
                 p["title"] = HUMAN.get(p["kind"], p["kind"])
-            notifier.alert_digest(payload, since_ts=items[0]["ts"])
+            summary = {
+                "ts": ts,
+                "online": len(up),
+                "known": sum(1 for d in up if d.known),
+                "unknown": len(unknown),
+                "unknown_ips": [d.ip for d in unknown],
+                "critical_offline": sum(1 for e in events if e.kind == CRITICAL_OFFLINE),
+            }
+            notifier.alert_digest(payload, since_ts=items[0]["ts"], summary=summary)
             db.mark_digest_sent([i["id"] for i in items], ts=ts)
             digest_sent = len(items)
 

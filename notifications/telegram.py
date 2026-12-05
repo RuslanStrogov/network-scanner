@@ -190,29 +190,55 @@ class TelegramNotifier:
             lines.append(f"📜 Появлений в логах: {self._v(seen)}")
         return self.send_message("\n".join(lines))
 
-    def alert_digest(self, items: List[dict], since_ts: Optional[str] = None) -> dict:
-        """Сводка событий за период (обычные устройства, приход/уход, смена IP).
+    # kind → как показать в суточной сводке (порядок = приоритет)
+    DIGEST_GROUPS = [
+        ("foreign_persistent", "🚨 чужое (вне реестра)"),
+        ("first_ever",         "🆕 новые постоянные"),
+        ("new_random",         "📱 новые рандом-телефоны"),
+        ("identity_change",    "🔀 сменили IP"),
+    ]
 
-        Каждое событие выводится со своей отметкой времени; дубликаты
-        (одинаковые kind+ip+detail, повторяющиеся из скана в скан) схлопываются,
-        остаётся самое свежее — чтобы сводка не разрасталась и не вводила в
-        заблуждение «устройство всё время меняет адрес».
+    def alert_digest(self, items: List[dict], since_ts: Optional[str] = None,
+                     summary: Optional[dict] = None) -> dict:
+        """Суточная сводка: обзор состояния сети + только ЗАМЕТНОЕ, сгруппированное.
+
+        Тривиальные события (приход/уход «своих», устройства без идентичности)
+        в сводку НЕ попадают — это и был шум. Каждый kind показывается одной
+        строкой со списком IP, а не построчно.
         """
-        if not items:
-            return {"ok": True, "skipped": True}
-        uniq: dict = {}
-        for it in items:
-            key = (it.get("kind"), it.get("ip"), it.get("detail") or "")
-            prev = uniq.get(key)
-            if prev is None or str(it.get("ts") or "") >= str(prev.get("ts") or ""):
-                uniq[key] = it
-        ordered = sorted(uniq.values(), key=lambda x: str(x.get("ts") or ""))
-        lines = ["🗞 *Сводка по сети*" + (f" (с {self._fmt_ts(since_ts)})" if since_ts else "")]
-        for it in ordered:
-            when = self._fmt_ts(it.get("ts")) if it.get("ts") else ""
-            prefix = f"{when} — " if when else ""
-            lines.append(f"• {prefix}{it.get('title', it.get('kind', ''))} — {self._v(it.get('ip'))}"
-                         f"{(' · ' + it['detail']) if it.get('detail') else ''}")
+        summary = summary or {}
+        # группируем события по kind → множество IP
+        groups: dict = {}
+        for it in items or []:
+            k = it.get("kind")
+            if k in ("resident_come", "resident_go", "no_identity", None):
+                continue
+            groups.setdefault(k, set()).add(str(it.get("ip") or ""))
+
+        day = self._fmt_ts(summary.get("ts")) if summary.get("ts") else ""
+        lines = ["🗞 *Сводка сети за сутки*" + (f" · {day}" if day else "")]
+
+        if summary:
+            online = summary.get("online", "?")
+            known = summary.get("known", "?")
+            unknown = summary.get("unknown", "?")
+            lines.append(f"Онлайн: *{online}* · в реестре: {known} · вне реестра: {unknown}")
+            crit = int(summary.get("critical_offline", 0) or 0)
+            lines.append("Критичные: все на месте ✅" if crit == 0
+                         else f"Критичные оффлайн: *{crit}* ⚠️")
+
+        notable = [(k, label, groups[k]) for k, label in self.DIGEST_GROUPS if groups.get(k)]
+        if notable:
+            lines.append("")
+            lines.append("*Заметное за сутки:*")
+            for _k, label, ips in notable:
+                ips = sorted(i for i in ips if i)
+                shown = ", ".join(f"`{ip}`" for ip in ips[:8])
+                more = f" +{len(ips) - 8}" if len(ips) > 8 else ""
+                lines.append(f"• {label} ({len(ips)}): {shown}{more}")
+        elif summary:
+            lines.append("За сутки — без значимых изменений.")
+
         return self.send_message("\n".join(lines))
 
     def alert_device_offline(self, ip: str, name: str = ""):
