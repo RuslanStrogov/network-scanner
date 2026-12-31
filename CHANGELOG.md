@@ -34,7 +34,7 @@
 
 ## [0.2.0] - 2026-10-25
 ### Added
-- Мультиподсеть: `198.51.100.0/24`, `198.51.100.0/24`, `203.0.113.0/24` (config.yaml).
+- Мультиподсеть: `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24` (config.yaml).
 - `scanner/oui.py` — определение производителя по MAC (IEEE oui/mam/oui36, офлайн CSV в `data/ieee/`).
 - `scanner/registry.py` — загрузка канонического реестра `network-map/registry/devices.yaml`.
 - `scanner/core.py` — переписан: разбор `nmap -sn`, MAC/hostname, слияние с реестром, fallback MAC/вендор из реестра.
