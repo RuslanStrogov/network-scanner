@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.1] - 2026-12-31 — установка сервисом, публикация
+### Added
+- `install.sh` — установка как сервиса/крона: `systemd --user` (с таймером), `cron`,
+  `termux` (Android), `uninstall`; опции `--interval N`, `--api`.
+- `deploy/windows/install.ps1`, `uninstall.ps1` — задача Windows Task Scheduler.
+- CI (`.github/workflows/ci.yml`), шаблоны issue, `CONTRIBUTING.md`, `SECURITY.md`.
+- Качественный README: установка, конфигурация, сервисы (Linux/Windows/Android), MCP, API.
+
 ## [0.4.0] - 2026-12-31 — конфигурация через окружение + MCP
 ### Added
 - `config.py` — конфигурация только из переменных окружения (`.env` рядом с проектом),
