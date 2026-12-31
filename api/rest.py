@@ -9,20 +9,20 @@ from pathlib import Path
 from datetime import datetime
 from typing import Optional
 
-import yaml
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse, JSONResponse
 
 PROJECT = Path(__file__).parent.parent.resolve()
 sys.path.insert(0, str(PROJECT))
+from config import load_config                       # noqa: E402
 from storage.file_storage import FileStorage          # noqa: E402
 from storage.sqlite_storage import SqliteStorage      # noqa: E402
 
-CFG = yaml.safe_load(open(PROJECT / "config.yaml", encoding="utf-8"))
+CFG = load_config()
 STATE_PATH = str(PROJECT / CFG["storage"].get("state_path", "./data/state.json"))
 DB_PATH = str(PROJECT / CFG["storage"].get("sqlite_path", "./data/scanner.db"))
 
-app = FastAPI(title="network-scanner Network Scanner API", version="0.2.0")
+app = FastAPI(title="Network Scanner API", version="0.3.0")
 
 
 def _state() -> dict:
@@ -97,7 +97,7 @@ def trigger_scan():
 
 
 DASHBOARD = """<!doctype html><html lang=ru><head><meta charset=utf-8>
-<title>network-scanner — Состояние сети</title>
+<title>Network Scanner — состояние сети</title>
 <style>
 :root{--bg:#f7f8fa;--fg:#1c2430;--mut:#6b7785;--card:#fff;--line:#e3e7ee}
 *{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--fg)}
@@ -122,7 +122,7 @@ tr:hover td{background:#fafbfd}
 #q{min-width:220px}
 footer{padding:10px 20px;color:var(--mut);font-size:12px}
 </style></head><body>
-<header><h1>🛰️ network-scanner — состояние сети</h1><div class=stats id=stats></div>
+<header><h1>🛰️ Network Scanner — состояние сети</h1><div class=stats id=stats></div>
 <div style="margin-left:auto"><button onclick=rescan()>🔄 Скан</button></div></header>
 <main>
 <div class=filters>

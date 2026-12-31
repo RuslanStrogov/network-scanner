@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""network-scanner — единая точка запуска (cron/ручной/API).
+"""network-scanner — единая точка запуска (cron/ручной/API/MCP).
 
-Сканирует все подсети, сливает с каноническим реестром network-map,
+Сканирует все подсети, сливает с реестром устройств (если задан),
 пишет state.json + историю в SQLite, шлёт УМНЫЕ алерты (instant / digest / silent).
+Конфигурация — переменные окружения / `.env` (см. config.py и .env.example).
 
 Использование:
     python3 sync.py            # один проход по всем подсетям
@@ -12,11 +13,10 @@ import argparse, os, sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
-import yaml
-
 PROJECT = Path(__file__).parent.resolve()
 sys.path.insert(0, str(PROJECT))
 
+from config import load_config
 from scanner.core import NetworkScanner
 from scanner.registry import Registry
 from scanner.alerting import (classify, INSTANT, DIGEST, SILENT, CRITICAL_OFFLINE,
@@ -28,11 +28,6 @@ from notifications.telegram import TelegramNotifier
 
 def log(msg: str):
     print(f"[{datetime.now().strftime('%H:%M:%S')}] {msg}", flush=True)
-
-
-def load_cfg():
-    with open(PROJECT / "config.yaml", encoding="utf-8") as f:
-        return yaml.safe_load(f)
 
 
 def subnet_label_of(subnet: str, labels: dict) -> str:
@@ -95,14 +90,11 @@ def _in_cooldown(db, fp: str, minutes: int, now: datetime) -> bool:
         return False
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--quiet", action="store_true")
-    ap.add_argument("--dry-run", action="store_true", help="не отправлять в Telegram")
-    args = ap.parse_args()
-    emit = (lambda *a: None) if args.quiet else log
+def run_scan(quiet: bool = False, dry_run: bool = False) -> dict:
+    """Один проход сканирования. Возвращает состояние (dict)."""
+    emit = (lambda *a: None) if quiet else log
 
-    cfg = load_cfg()
+    cfg = load_config()
     ncfg = cfg.get("notifications", {}) or {}
     scfg = cfg.get("scanner", {}) or {}
     subnets = cfg["network"]["subnets"]
@@ -155,7 +147,7 @@ def main():
     tg_cfg = ncfg.get("telegram", {}) or {}
     token = os.environ.get(tg_cfg.get("token_env", "TELEGRAM_BOT_TOKEN"))
     notifier = None
-    if tg_cfg.get("enabled") and token and not args.dry_run:
+    if tg_cfg.get("enabled") and token and not dry_run:
         notifier = TelegramNotifier(token, str(tg_cfg["chat_id"]),
                                     str(tg_cfg.get("topic_id") or ""))
 
@@ -250,6 +242,14 @@ def main():
     if unknown:
         emit("⚠️  Вне реестра: " + ", ".join(d.ip for d in unknown))
     return state
+
+
+def main():
+    ap = argparse.ArgumentParser(description="network-scanner: один проход сканирования")
+    ap.add_argument("--quiet", action="store_true", help="без вывода (для cron)")
+    ap.add_argument("--dry-run", action="store_true", help="не отправлять в Telegram")
+    args = ap.parse_args()
+    run_scan(quiet=args.quiet, dry_run=args.dry_run)
 
 
 if __name__ == "__main__":

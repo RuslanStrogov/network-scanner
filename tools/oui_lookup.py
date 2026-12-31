@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""OUI/MAC-анализ устройств network-scanner.
+"""OUI/MAC-анализ устройств.
 
 Источник: свежие CSV IEEE (data/ieee/oui.csv=MA-L, mam.csv=MA-M, oui36.csv=IAB).
 Фолбэк: /usr/share/ieee-data/*.txt (локальная копия 2022).

@@ -6,7 +6,7 @@ collect/
 logs/
 *.log
 
-# локальная конфигурация с реальными chat_id/подсетями (образец — config.example.yaml)
+# локальная конфигурация (секреты/адреса) — образец в .env.example
 config.yaml
 
 # venv / cache
@@ -14,7 +14,9 @@ config.yaml
 __pycache__/
 *.pyc
 
-# secrets
+# secrets / локальные конфиги
 .env
+.env.*
+!.env.example
 *.token
 config.yaml.bak-*

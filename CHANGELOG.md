@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.4.0] - 2026-12-31 — конфигурация через окружение + MCP
+### Added
+- `config.py` — конфигурация только из переменных окружения (`.env` рядом с проектом),
+  без личных файлов; все параметры описаны в `.env.example`.
+- `mcp_server.py` — MCP-сервер (stdio): `network_health`, `network_devices`, `network_device`,
+  `network_device_history`, `network_events`, `network_scan`.
+- `sync.run_scan()` — вызываемая функция сканирования (используется CLI и MCP).
+- `.env.example` — шаблон конфигурации.
+### Changed
+- `sync.py`, `api/rest.py` — читают конфиг через `config.load_config()` вместо `config.yaml`.
+- `scanner.sh` — обёртка без привязки к внешним путям: подхватывает проектный `.env`.
+- Убраны `config.yaml` / `config.example.yaml` из дерева (заменены `.env.example`).
+- Убраны упоминания личной инфраструктуры/брендинга из README и кода.
+
 ## [0.3.0] - 2026-11-07 — умный алертинг
 ### Added
 - `scanner/identity.py` — стабильный fingerprint устройства (MAC → composite → weak),

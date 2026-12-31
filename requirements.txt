@@ -2,4 +2,6 @@ pyyaml>=6.0
 requests>=2.31
 fastapi>=0.100
 uvicorn[standard]>=0.23
+# MCP-сервер (mcp_server.py)
+mcp>=1.0.0
 # nmap используется как внешний CLI (не python-nmap)

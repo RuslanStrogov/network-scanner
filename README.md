@@ -1,59 +1,37 @@
 <div align="center">
 
-  <img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=12,9,5,3,1&height=120&section=header&text=Network%20Scanner&fontSize=42&fontColor=fff&animation=twinkling&fontAlignY=25" />
+  <h1>🛰️ Network Scanner</h1>
+  <p>Мониторинг сети и обнаружение изменений: nmap · OUI · реестр устройств · Telegram-алерты · SQLite · REST API · MCP.</p>
 
   <p>
-    <img src="https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python"/>
+    <img src="https://img.shields.io/badge/Python-3.10+-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python"/>
     <img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI"/>
-    <img src="https://img.shields.io/badge/nmap-00A86B?style=for-the-badge&logo=data:image/svg+xml;base64,&logoColor=white" alt="nmap"/>
+    <img src="https://img.shields.io/badge/nmap-00A86B?style=for-the-badge&logoColor=white" alt="nmap"/>
     <img src="https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite"/>
     <img src="https://img.shields.io/badge/Telegram-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram"/>
     <img src="https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge" alt="MIT"/>
+    <img src="https://img.shields.io/badge/MCP-server-6E56CF?style=for-the-badge" alt="MCP"/>
   </p>
-
-  <h3>Мониторинг сети и обнаружение изменений</h3>
-  <p>Мультиподсеть · OUI · реестр устройств · уведомления · API/дашборд. Часть инфраструктуры network-scanner.</p>
-
-  <p><sub>🎨 Designed by <a href="https://example.com/">design</a></sub></p>
 
 </div>
 
 ---
 
-## 📋 Содержание
-
-- [Возможности](#-возможности)
-- [Как работает](#-как-работает)
-- [Технологии](#-технологии)
-- [Структура](#-структура)
-- [Установка](#-установка)
-- [Настройка](#-настройка)
-- [Запуск](#-запуск)
-- [API](#-api)
-- [Связь с network-map](#-связь-с-network-map)
-- [Архитектура](#-архитектура)
-- [Roadmap](#-roadmap)
-- [Связанные проекты](#-связанные-проекты)
-- [Лицензия](#-лицензия)
-
----
-
 ## ✨ Возможности
 
-| Фича | Описание | Статус |
-|------|----------|:------:|
-| 🔍 Мультиподсеть | Обход нескольких подсетей (LAN, гостевые, удалённые), `nmap -sn` | ✅ |
-| 🏷️ Производитель по MAC | Резолв вендора по IEEE OUI (офлайн-CSV), отметка рандом-MAC | ✅ |
-| 📇 Реестр устройств | Слияние с каноническим `network-map/registry/devices.yaml` | ✅ |
-| 📊 Сравнение | Diff с предыдущим сканом: новые / пропавшие | ✅ |
-| 💾 Хранение | `data/state.json` (текущее) + SQLite (история, события) | ✅ |
-| 📢 Уведомления | Telegram при новых устройствах / offline критичных | ✅ |
-| 🧬 Fingerprint-идентичность | стабильный `device_id` (MAC → composite), устойчив к смене IP | ✅ |
-| 🔕 Умный алертинг | классы silent / digest / instant, антишум, cooldown, тихие часы | ✅ |
-| 🚨 Детект чужого | всплеск новичков, foreign-persistent, рандом-MAC | ✅ |
-| 🌐 API + дашборд | FastAPI + интерактивный веб-дашборд на `:8090` | ✅ |
-| 🧩 WebSocket live-push | push изменений в реальном времени | ⬜ план |
-| 🕸️ Граф топологии | визуализация «живого» состояния сети | ⬜ план |
+| Фича | Описание |
+|------|----------|
+| 🔍 Мультиподсеть | Обход нескольких подсетей (LAN, гостевые, удалённые), `nmap -sn` |
+| 🏷️ Производитель по MAC | Резолв вендора по IEEE OUI (офлайн CSV), отметка рандом-MAC |
+| 📇 Реестр устройств | Опциональное слияние с YAML-реестром известных устройств |
+| 📊 Сравнение | Diff с предыдущим сканом: новые / пропавшие |
+| 💾 Хранение | `data/state.json` (текущее) + SQLite (история, события) |
+| 📢 Уведомления | Telegram при новых устройствах / offline критичных |
+| 🧬 Fingerprint | Стабильный `device_id` (MAC → composite), устойчивый к смене IP |
+| 🔕 Умный алертинг | Классы silent / digest / instant, антишум, cooldown, тихие часы |
+| 🚨 Детект чужого | Всплеск новичков, foreign-persistent, рандом-MAC |
+| 🌐 API + дашборд | FastAPI + встроенный веб-дашборд на `:8090` |
+| 🤖 MCP-сервер | Инструменты для AI-агента (`mcp_server.py`, stdio) |
 
 ---
 
@@ -68,8 +46,20 @@ $ ./scanner.sh
 [01:38:14] Изменения: +2 новых, -1 пропавших; алертов: 1
 ```
 
-Каждые 15 минут: `nmap -sn` по всем подсетям → MAC/hostname → резолв вендора по MAC →
-слияние с реестром → запись состояния и истории → diff → Telegram-алерты.
+Каждый запуск: `nmap -sn` по всем подсетям → MAC/hostname → резолв вендора по OUI →
+слияние с реестром (если задан) → запись состояния и истории → diff → Telegram-алерты.
+
+```
+┌──────────────┐   ┌──────────────┐   ┌──────────────┐   ┌──────────────┐
+│  nmap scan   │──▶│ OUI resolver │──▶│   registry   │──▶│  state.json  │
+│ (LAN/VPN)    │   │  (IEEE OUI)  │   │  merge       │   │  + SQLite    │
+└──────────────┘   └──────────────┘   └──────┬───────┘   └──────┬───────┘
+                                             │                  │
+                                     ┌───────▼───────┐   ┌──────▼───────┐
+                                     │ diff → Telegram│   │  FastAPI +   │
+                                     │   alerts       │   │  dashboard   │
+                                     └────────────────┘   └──────────────┘
+```
 
 ---
 
@@ -77,95 +67,95 @@ $ ./scanner.sh
 
 | Компонент | Технология |
 |-----------|------------|
-| Сканирование | `nmap` (CLI: `-sn`, `-sT -sV`) |
+| Сканирование | `nmap` (CLI: `-sn`) |
 | OUI/вендоры | IEEE `oui.csv` / `mam.csv` / `oui36.csv` (офлайн) |
 | REST API | `FastAPI` + `uvicorn` |
 | Хранение | `SQLite` (история) + JSON (состояние) |
-| Конфигурация | `PyYAML` |
 | Уведомления | Telegram Bot API |
-| Планировщик | cron (`*/15 * * * *`) |
-
----
-
-## 🗂 Структура
-
-```
-network-scanner/
-├── scanner/
-│   ├── core.py         # мультиподсеть-скан, разбор nmap, слияние с реестром
-│   ├── models.py       # Device / ScanResult
-│   ├── oui.py          # производитель по MAC (IEEE oui/mam/oui36)
-│   └── registry.py     # загрузка registry/devices.yaml
-├── storage/
-│   ├── file_storage.py   # state.json + snapshots сканов
-│   └── sqlite_storage.py # observations / devices / events
-├── notifications/telegram.py
-├── api/rest.py         # FastAPI + встроенный дашборд (HTML/JS)
-├── tools/
-│   ├── oui_lookup.py   # CLI-резолвер вендоров
-│   └── fetch_oui.sh    # обновление базы IEEE
-├── data/ieee/          # offline-база OUI (oui.csv, mam.csv, oui36.csv)
-├── data/state.json     # текущее состояние сети
-├── data/scanner.db     # история
-├── sync.py             # ⭐ главная точка запуска (cron/ручной)
-├── scanner.sh          # cron-обёртка (env токена + интерпретатор)
-└── config.yaml
-```
+| MCP | `mcp` (stdio-сервер) |
 
 ---
 
 ## 📦 Установка
 
 ```bash
-git clone https://github.com/your-account/network-scanner.git
+git clone https://github.com/<your-account>/network-scanner.git
 cd network-scanner
+python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
 # требуется системный nmap
+cp .env.example .env
+$EDITOR .env        # подсети, пути, Telegram — всё в переменных окружения
 ```
 
 ---
 
-## ⚙️ Настройка
+## ⚙️ Конфигурация
 
-```yaml
-# config.yaml
-network:
-  subnets:
-    - "192.0.2.0/24"    # локальная сеть (LAN)
-    - "198.51.100.0/24" # удалённая площадка (через WireGuard)
-  scan_interval_minutes: 15
+Все параметры — переменные окружения (или файл `.env` рядом с проектом, он в `.gitignore`).
+Полный список с дефолтами — в [`.env.example`](.env.example).
 
-registry:
-  path: "~/network-map/registry/devices.yaml"
-
-notifications:
-  telegram:
-    enabled: true
-    token_env: "TELEGRAM_BOT_TOKEN"   # токен — из env, не в репозитории
-    chat_id: "-1001234567890"
-    topic_id: ""
-  critical_devices: ["192.0.2.1", "192.0.2.10"]
-```
-
-**Токен Telegram** — из `~/.hermes/.env` (`TELEGRAM_BOT_TOKEN`), подхватывается `scanner.sh`.
+| Переменная | Назначение | Дефолт |
+|------------|------------|--------|
+| `SCANNER_SUBNETS` | Подсети через запятую | `192.0.2.0/24` |
+| `SCANNER_SUBNET_LABELS` | Названия подсетей (JSON) | `{}` |
+| `SCANNER_INTERVAL_MINUTES` | Интервал (для cron) | `5` |
+| `SCANNER_TIMEOUT` | Таймаут nmap, сек | `180` |
+| `SCANNER_REVERSE_DNS` | Обратный DNS → hostname | `true` |
+| `SCANNER_ARP_FILL` | Добор MAC из ARP-кэша | `true` |
+| `SCANNER_REGISTRY_PATH` | YAML-реестр устройств (опционально) | — |
+| `SCANNER_STATE_PATH` | Файл состояния | `./data/state.json` |
+| `SCANNER_SQLITE` / `SCANNER_SQLITE_PATH` | История в SQLite | `true` / `./data/scanner.db` |
+| `TELEGRAM_ENABLED` | Включить Telegram-алерты | `false` |
+| `TELEGRAM_BOT_TOKEN` | Токен бота | — |
+| `TELEGRAM_CHAT_ID` / `TELEGRAM_TOPIC_ID` | Чат / топик | — |
+| `NOTIFY_MODE` | `instant` / `digest` / `hybrid` | `hybrid` |
+| `NOTIFY_DIGEST_AT` | Время суточной сводки | `21:00` |
+| `NOTIFY_COOLDOWN_MINUTES` | Cooldown по fingerprint | `180` |
+| `NOTIFY_QUIET_HOURS` | Тихие часы для instant | `23:00-08:00` |
+| `NOTIFY_CRITICAL_DEVICES` | Критичные IP через запятую | — |
+| `API_HOST` / `API_PORT` | Адрес дашборда/API | `127.0.0.1` / `8090` |
 
 ---
 
 ## 🚀 Запуск
 
 ```bash
-# один проход (все подсети)
-./scanner.sh            # или: python3 sync.py
-./scanner.sh --quiet    # для cron
+./scanner.sh              # один проход
+./scanner.sh --dry-run    # без отправки в Telegram
 
 # API + дашборд
-systemctl --user start network-scanner-api      # http://<host>:8090
+python3 -m api.rest       # http://127.0.0.1:8090
+# или: uvicorn api.rest:app --host 127.0.0.1 --port 8090
 ```
 
 **Cron** (`crontab -e`):
+
 ```cron
-*/15 * * * * ~/network-scanner/scanner.sh >> ~/network-scanner/logs/cron.log 2>&1
+*/15 * * * * /path/to/network-scanner/scanner.sh >> /path/to/network-scanner/logs/cron.log 2>&1
 ```
+
+---
+
+## 🤖 MCP-сервер
+
+`mcp_server.py` — stdio MCP-сервер, даёт агенту доступ к сканеру и его данным.
+
+```bash
+# пример подключения (Hermes Agent)
+hermes mcp add network-scanner -- python3 /path/to/network-scanner/mcp_server.py
+```
+
+Инструменты:
+
+| Инструмент | Что делает |
+|------------|------------|
+| `network_health` | Сводка: время скана, счётчики (всего/online/новые) |
+| `network_devices` | Список устройств (фильтры: subnet, status, known, query) |
+| `network_device` | Карточка устройства по IP |
+| `network_device_history` | История up/down по IP (SQLite) |
+| `network_events` | Последние события (новые/пропавшие/алерты) |
+| `network_scan` | Запустить скан сейчас (по умолчанию `dry_run=True`) |
 
 ---
 
@@ -185,26 +175,59 @@ systemctl --user start network-scanner-api      # http://<host>:8090
 
 ---
 
-## 🔗 Связь с network-map
+## 📇 Реестр устройств (опционально)
 
-Канонический реестр устройств живёт в **`network-map/registry/devices.yaml`** — там учёт IP, MAC,
-производителя, типа, роли, портов и правил. Сканер его читает (`config.yaml → registry.path`) и
-дополняет динамикой (up/down, first/last seen). Мэтчинг: по IP, при смене — по MAC.
+Если `SCANNER_REGISTRY_PATH` указывает на YAML-файл, сканер обогатит данные и посчитает
+«свои/чужие» устройства:
+
+```yaml
+devices:
+  - ip: 192.0.2.1
+    mac: "aa:bb:cc:dd:ee:01"
+    vendor: Router
+    type: router
+    role: main gateway
+    criticality: critical
+    ports: [22, 443]
+```
+
+Учёт ведётся по `ip`, при смене — по `mac`.
 
 ---
 
-## 🏗️ Архитектура
+## 🗂 Структура
 
 ```
-┌──────────────┐   ┌──────────────┐   ┌──────────────┐   ┌──────────────┐
-│  nmap scan   │──▶│ OUI resolver │──▶│   registry   │──▶│  state.json  │
-│ (LAN/VPN)    │   │  (IEEE OUI)  │   │  merge       │   │  + SQLite    │
-└──────────────┘   └──────────────┘   └──────┬───────┘   └──────┬───────┘
-                                             │                  │
-                                     ┌───────▼───────┐   ┌──────▼───────┐
-                                     │ diff → Telegram│   │  FastAPI +   │
-                                     │   alerts       │   │  dashboard   │
-                                     └────────────────┘   └──────────────┘
+network-scanner/
+├── scanner/
+│   ├── core.py         # скан подсетей, разбор nmap, слияние с реестром
+│   ├── models.py       # Device / ScanResult
+│   ├── oui.py          # производитель по MAC (IEEE oui/mam/oui36)
+│   ├── identity.py     # fingerprint устройства
+│   ├── alerting.py     # классификация событий и маршрутизация алертов
+│   └── registry.py     # загрузка YAML-реестра
+├── storage/
+│   ├── file_storage.py   # state.json + snapshots сканов
+│   └── sqlite_storage.py # observations / devices / events
+├── notifications/telegram.py
+├── api/rest.py         # FastAPI + встроенный дашборд (HTML/JS)
+├── tools/
+│   ├── oui_lookup.py   # CLI-резолвер вендоров
+│   └── fetch_oui.sh    # обновление базы IEEE
+├── data/ieee/          # offline-база OUI
+├── config.py           # загрузка конфигурации из env/.env
+├── sync.py             # ⭐ главная точка запуска (cron/ручной/MCP)
+├── mcp_server.py       # MCP-сервер (stdio)
+├── scanner.sh          # cron-обёртка
+└── .env.example        # пример переменных окружения
+```
+
+---
+
+## 🧪 Тесты
+
+```bash
+python3 -m pytest -q tests/
 ```
 
 ---
@@ -212,38 +235,14 @@ systemctl --user start network-scanner-api      # http://<host>:8090
 ## 🗺️ Roadmap
 
 - [x] v0.2 — мультиподсеть, OUI, реестр, SQLite, Telegram, REST, дашборд
-- [x] v0.3 — **умный алертинг**: fingerprint-идентичность, silent/digest/instant, антишум → см. [`docs/ALERTING-PLAN.md`](docs/ALERTING-PLAN.md)
-- [ ] v0.3.1 — baseline присутствия: «житель пришёл/ушёл», household-модель (события come/go уже есть, нужен baseline)
-- [ ] v0.4 — WebSocket `/ws/live`
-- [ ] v0.5 — граф топологии
-- [ ] v0.6 — агенты (node_exporter) + съём с прошивок (OpenWrt ubus/nlbwmon), DHCP-лизы/ARP роутера
+- [x] v0.3 — умный алертинг: fingerprint-идентичность, silent/digest/instant → [`docs/ALERTING-PLAN.md`](docs/ALERTING-PLAN.md)
+- [x] v0.4 — конфигурация через env/.env, MCP-сервер
+- [ ] v0.5 — WebSocket `/ws/live`, граф топологии
+- [ ] v0.6 — агенты (node_exporter), DHCP-лизы/ARP роутера
 - [ ] v1.0 — Prometheus/Grafana, пассивный анализ (ntopng)
-
----
-
-## 🔗 Связанные проекты
-
-| Проект | Описание |
-|--------|----------|
-| [Network Map](https://github.com/your-account/network-map) | Документация инфраструктуры + реестр устройств |
-| [network-scanner Dashboard](https://github.com/your-account/brom-ai-dashboard) | Мониторинг AI-агентов |
-| [Chrome New Page UI](https://github.com/your-account/chrome-new-page-ui) | AI Dashboard для Chrome |
 
 ---
 
 ## 📄 Лицензия
 
-MIT License. См. [LICENSE](LICENSE).
-
----
-
-<div align="center">
-
-  <sub>🇷🇺 Опенсорс — **Поддержи наш продукт** · <a href="https://example.com/">design</a></sub>
-
-</div>
-
-<div align="center">
-  <img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=12,9,5,3,1&height=80&section=footer" width="100%"/>
-  <sub>🎨 <a href="https://example.com/">design</a> · 🤖 <a href="https://github.com/your-account">network-scanner</a></sub>
-</div>
+MIT. См. [LICENSE](LICENSE).
