@@ -1,0 +1,59 @@
+# =============================================================================
+#  network-scanner — пример конфигурации
+#  cp config.example.yaml config.yaml  и подставьте свои значения.
+# =============================================================================
+network:
+  subnets:
+    - "192.0.2.0/24"    # локальная сеть (LAN)
+    - "192.0.2.0/24"    # удалённая площадка (через WireGuard)
+  subnet_labels:
+    "192.0.2.0/24": "домашней сети"
+    "192.0.2.0/24": "удалённой площадки"
+  scan_interval_minutes: 5
+
+scanner:
+  tool: "nmap"
+  args: "-sn -n -T4"
+  timeout: 180
+  reverse_dns: true
+  arp_fill: true
+
+registry:
+  # канонический реестр устройств (ваш файл, в репозиторий не входит)
+  path: "~/network-map/registry/devices.yaml"
+  autowrite: false
+
+storage:
+  format: "json"
+  path: "./data/scans/"
+  sqlite: true
+  sqlite_path: "./data/scanner.db"
+  state_path: "./data/state.json"
+
+notifications:
+  telegram:
+    enabled: false
+    token_env: "TELEGRAM_BOT_TOKEN"   # токен только из окружения, не из файла
+    chat_id: "-1001234567890"
+    topic_id: ""
+  mode: hybrid
+  digest_enabled: true
+  digest_at: "21:00"
+  digest_interval_minutes: 60
+  min_seen_for_foreign_alert: 3
+  alert_cooldown_minutes: 180
+  quiet_unknown: true
+  quiet_hours: "23:00-08:00"
+  burst_threshold: 5
+  on_new_device: true
+  on_device_offline: true
+  critical_devices:
+    - "192.0.2.1"
+    - "192.0.2.10"
+
+api:
+  host: "127.0.0.1"
+  port: 8090
+
+schedule:
+  cron: "*/5 * * * *"

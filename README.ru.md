@@ -17,19 +17,19 @@
 ```
 $ python -m scanner run
 
-[*] Сканирование 203.0.113.0/24 ...
+[*] Сканирование 192.0.2.0/24 ...
 [+] Найдено 12 хостов за 4.2s
 
   IP              MAC                  Статус   С какого момента
-  203.0.113.1    aa:bb:cc:dd:ee:01    UP       47д
-  203.0.113.10   aa:bb:cc:dd:ee:02    UP       12д
-  203.0.113.66   aa:bb:cc:dd:ee:03    UP       47д
-  203.0.113.44   aa:bb:cc:dd:ee:04    UP       3д
+  192.0.2.1    aa:bb:cc:dd:ee:01    UP       47д
+  192.0.2.10   aa:bb:cc:dd:ee:02    UP       12д
+  192.0.2.66   aa:bb:cc:dd:ee:03    UP       47д
+  192.0.2.44   aa:bb:cc:dd:ee:04    UP       3д
   ...
 
 [!] ОБНАРУЖЕНЫ ИЗМЕНЕНИЯ:
-    + 203.0.113.77  (НОВЫЙ)
-    - 203.0.113.22  (ИСЧЕЗ)
+    + 192.0.2.77  (НОВЫЙ)
+    - 192.0.2.22  (ИСЧЕЗ)
 
 [*] Отправка Telegram-уведомления...
 [*] Сохранено в storage/scans/2026-06-28_180000.json
@@ -60,12 +60,12 @@ cp config.yaml.example config.yaml
 
 ```yaml
 # config.yaml
-network: 203.0.113.0/24
+network: 192.0.2.0/24
 interval_minutes: 60
 telegram:
   bot_token: "ВАШ_ТОКЕН"
   chat_id: -1001234567890
-  thread_id: 289
+  thread_id: 1
 storage:
   path: ~/network-scans/
   push_to_github: true
@@ -89,12 +89,12 @@ python -m api
 ```json
 {
   "timestamp": "2026-06-28T18:00:00",
-  "network": "203.0.113.0/24",
+  "network": "192.0.2.0/24",
   "hosts_total": 12,
   "hosts_up": 10,
   "changes": {
-    "added": ["203.0.113.77"],
-    "removed": ["203.0.113.22"]
+    "added": ["192.0.2.77"],
+    "removed": ["192.0.2.22"]
   }
 }
 ```

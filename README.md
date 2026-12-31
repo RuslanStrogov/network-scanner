@@ -131,9 +131,8 @@ pip install -r requirements.txt
 # config.yaml
 network:
   subnets:
-    - "198.51.100.0/24"   # upstream удалённый сегмент (провайдер, бывш. 10.x)
-    - "203.0.113.0/24"   # HOME (бывший транзит сведён сюда)
-    - "192.0.2.0/24"    # сегмент за роутер (192.0.2.1), подключён по WireGuard (wg0)
+    - "192.0.2.0/24"    # локальная сеть (LAN)
+    - "192.0.2.0/24"    # удалённая площадка (через WireGuard)
   scan_interval_minutes: 15
 
 registry:
@@ -145,7 +144,7 @@ notifications:
     token_env: "TELEGRAM_BOT_TOKEN"   # токен — из env, не в репозитории
     chat_id: "-1001234567890"
     topic_id: ""
-  critical_devices: ["203.0.113.1", "203.0.113.66", "203.0.113.10"]
+  critical_devices: ["192.0.2.1", "192.0.2.10"]
 ```
 
 **Токен Telegram** — из `~/.hermes/.env` (`TELEGRAM_BOT_TOKEN`), подхватывается `scanner.sh`.

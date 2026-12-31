@@ -1,9 +1,13 @@
-# runtime data
+# runtime data (сканы содержат реальные IP/MAC/hostname — НЕ коммитить)
 data/scans/
 data/state.json
 data/scanner.db
+collect/
 logs/
 *.log
+
+# локальная конфигурация с реальными chat_id/подсетями (образец — config.example.yaml)
+config.yaml
 
 # venv / cache
 .venv/

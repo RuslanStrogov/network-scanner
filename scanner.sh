@@ -7,8 +7,8 @@ set -uo pipefail
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 # токен Telegram (алерты) — из общего env Hermes
-if [ -f ~/.hermes/.env ]; then
-  set -a; . ~/.hermes/.env 2>/dev/null; set +a
+if [ -f ${HOME}/.hermes/.env ]; then
+  set -a; . ${HOME}/.hermes/.env 2>/dev/null; set +a
 fi
 
 PROJ="~/network-scanner"
